@@ -491,8 +491,11 @@ export function parseShowText(text) {
     disabledInputs: [],
   };
 
+  // Matches both "HaliKey Pro firmware 2026-12-17.0" (real first line) and "Firmware: ..."
+  const headerFwMatch = raw.match(/HaliKey\s+(?:Pro|MIDI)\s+firmware\s+([^\r\n]+)/i);
   const fwMatch = raw.match(/(?:firmware|fw)\s*(?:version)?\s*[:=]\s*([^\r\n]+)/i);
-  if (fwMatch) info.firmware = fwMatch[1].trim();
+  if (headerFwMatch) info.firmware = headerFwMatch[1].trim();
+  else if (fwMatch) info.firmware = fwMatch[1].trim();
 
   const hwMatch = raw.match(/(?:hardware|hw|board)\s*(?:version|rev)?\s*[:=]\s*([^\r\n]+)/i);
   if (hwMatch) info.hardware = hwMatch[1].trim();

@@ -96,17 +96,21 @@ test("parseDumpText round-trips serializeDumpScript cleanly and accepts plural p
 
 test("parseShowText extracts firmware, hardware, device ID, and disabled inputs", () => {
   const sample = [
-    "HaliKey Pro-7K3Q",
+    "HaliKey Pro firmware 2026-12-17.0",
     "Hardware: v3.0",
-    "Firmware: 2026-12-17.0  Hash: abc1234",
     "Device ID: 7K3Q",
     "Inputs disabled: paddle-sleeve, ptt-ring",
   ].join("\n");
   const info = parseShowText(sample);
   assert.equal(info.deviceId, "7K3Q");
   assert.equal(info.hardware, "v3.0");
-  assert.match(info.firmware, /2026-12-17\.0/);
+  assert.equal(info.firmware, "2026-12-17.0");
   assert.deepEqual(info.disabledInputs, ["paddle-sleeve", "ptt-ring"]);
+
+  const legacySample = "HaliKey MIDI firmware 2026-12-17.0\nHardware: v2.1";
+  const legacyInfo = parseShowText(legacySample);
+  assert.equal(legacyInfo.firmware, "2026-12-17.0");
+  assert.equal(legacyInfo.hardware, "v2.1");
 });
 
 test("collectConfigWarnings flags TRS sleeve short hazard and Software Keyer sidetone", () => {

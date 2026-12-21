@@ -84,8 +84,8 @@ WebSerial and WebMIDI are gated by browser Permissions Policy inside iframes. If
 Before publishing as an official Halibut Electronics tool, swap or wire the remaining placeholder/prototype pieces:
 
 ### 1. Official Firmware Flasher Integration
-- In [index.html](../index.html) (header intro links + Section 6 *Hardware Actions*), update the Firmware Flasher link from the generic MIDI flasher (`https://electronics.halibut.com/halikey-flasher/`) to the HaliKey Pro RP2350 updater URL once published (e.g. `https://static.electronics.halibut.com/HaliKey-Flasher/rp2040-uploader.html?uf2_url=halikey-pro-current.uf2`).
-- Optionally add a firmware version check on connect by fetching the live build metadata file (similar to `HaliKey-Flasher/built.js`) and comparing it against the version reported by `/show` — showing an *"Update available"* banner with a one-click backup reminder before opening the flasher.
+- The Firmware Flasher links in [index.html](../index.html) point to Halibut Electronics' unified MIDI + Pro updater at `https://halibut-electronics.github.io/HaliKey-Firmware/flasher/` (which serves the universal RP2040 + RP2350 `firmware-current.uf2`, `built.js`, and `changelog.html`).
+- Optionally add a firmware version check on connect by fetching `built.js` (which writes the release string, e.g. `2026-12-17.0`) and comparing it against the first line of `/show` (`HaliKey Pro firmware 2026-12-17.0`) — showing an *"Update available"* banner with a one-click backup reminder before opening the flasher.
 
 ### 2. Halibut Electronics Brand Assets & Fonts
 - **Fonts:** [index.html](../index.html) currently loads `Raleway` and `JetBrains Mono` from Google Fonts (`fonts.googleapis.com`). To eliminate third-party CDN calls (matching Halibut's self-hosted static ethos), bundle WOFF2 font files locally under `assets/fonts/` or use the site's self-hosted font stack.

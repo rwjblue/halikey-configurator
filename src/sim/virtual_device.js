@@ -920,10 +920,8 @@ export class VirtualHaliKeyPro {
       case "/show": {
         const disabled = [...this.disabledInputs];
         return [
-          `HaliKey Pro-${this.deviceId}`,
-          `Hardware: ${this.hardwareVersion}`,
-          `Firmware: ${this.firmwareVersion}  Hash: ${this.buildHash}`,
-          `Device ID: ${this.deviceId}`,
+          `HaliKey Pro firmware ${this.firmwareVersion}`,
+          `Hardware: ${this.hardwareVersion}  Device ID: ${this.deviceId}`,
           `Mode: ${KEYER_MODES.find((m) => m.id === s.mode)?.label ?? s.mode}`,
           `Speed: ${s.wpm} wpm${s.wordWpm ? ` (Farnsworth ${s.wordWpm} wpm)` : ""}  Knob: ${s.wpmmin}-${s.wpmmax} wpm`,
           `Weights: ${s.weights.dah} ${s.weights.charSpace} ${s.weights.wordSpace}`,
