@@ -269,20 +269,24 @@ test("parseDeviceQueryParam and resolveUrlParams support direct links for pro, m
     device: "serial",
     hasExplicitDevice: true,
     view: null,
+    releaseBaseUrl: null,
   });
-  assert.deepEqual(resolveUrlParams("?device=midi-plus&view=simulator"), {
+  assert.deepEqual(resolveUrlParams("?device=midi-plus&view=simulator&releaseBaseUrl=http://127.0.0.1:8000/releases/"), {
     device: "midi-plus",
     hasExplicitDevice: true,
     view: "simulator",
+    releaseBaseUrl: "http://127.0.0.1:8000/releases",
   });
-  assert.deepEqual(resolveUrlParams("?model=midi"), {
+  assert.deepEqual(resolveUrlParams("?model=midi&releaseBaseUrl=javascript:alert(1)"), {
     device: "midi",
     hasExplicitDevice: true,
     view: null,
+    releaseBaseUrl: null,
   });
   assert.deepEqual(resolveUrlParams(""), {
     device: "pro",
     hasExplicitDevice: false,
     view: null,
+    releaseBaseUrl: null,
   });
 });

@@ -29,14 +29,16 @@ if (branding.official) {
   $("footer-brand").innerHTML = "<strong>Halibut Electronics</strong> · HaliKey Web Configurator &amp; Simulator (Pro · MIDI+ · MIDI · Serial)";
 }
 
+// Resolve initial device, view, and optional releaseBaseUrl from URL
+const initialParams = resolveUrlParams(window.location.search);
+
 // Versioned firmware release artifact registry
+const effectiveReleaseBaseUrl = initialParams.releaseBaseUrl || branding.releaseBaseUrl || null;
 const releaseRegistry = new ReleaseRegistry({
-  ...(branding.releaseBaseUrl ? { releaseBaseUrl: branding.releaseBaseUrl } : {}),
+  ...(effectiveReleaseBaseUrl ? { releaseBaseUrl: effectiveReleaseBaseUrl } : {}),
   ...(branding.flasherBaseUrl ? { flasherBaseUrl: branding.flasherBaseUrl } : {}),
 });
 
-// Resolve initial device & view from URL (?device=pro|midi-plus|midi|serial)
-const initialParams = resolveUrlParams(window.location.search);
 let activeDeviceModel = initialParams.device;
 let currentView = initialParams.view || (window.location.hash === "#simulator" ? "simulator" : "configurator");
 let activeReleaseEntry = {
