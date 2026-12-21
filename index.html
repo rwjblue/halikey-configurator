@@ -9,6 +9,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Raleway:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles/app.css" />
+  <script>
+    try {
+      const t = localStorage.getItem("halikey-pro-theme");
+      if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+    } catch {}
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -47,9 +53,25 @@
         <a class="btn-icon" id="header-repo-link" href="https://github.com/rwjblue/halikey-pro-configurator" target="_blank" rel="noopener" title="View source code and issues on GitHub">
           GitHub ↗
         </a>
-        <button type="button" class="btn-icon" id="btn-theme" title="Toggle light/dark theme" aria-label="Toggle light or dark theme">
-          Theme
-        </button>
+        <div class="theme-switch" role="group" aria-label="Color theme">
+          <button type="button" class="theme-opt" data-theme-choice="light" title="Light theme" aria-label="Light theme" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+          </button>
+          <button type="button" class="theme-opt" data-theme-choice="auto" title="System theme" aria-label="System theme" aria-pressed="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="20" height="14" rx="2"/>
+              <path d="M8 21h8M12 17v4"/>
+            </svg>
+          </button>
+          <button type="button" class="theme-opt" data-theme-choice="dark" title="Dark theme" aria-label="Dark theme" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
   </header>

@@ -32,26 +32,29 @@ virtualDevice.saveNow(performance.now());
 
 const audioEngine = new HaliKeyAudioEngine();
 
-// Theme handling (System -> Light -> Dark)
+// Theme handling (Light / System / Dark icon switch)
 const THEME_KEY = "halikey-pro-theme";
+const themeButtons = [...document.querySelectorAll(".theme-opt[data-theme-choice]")];
 function applyTheme(theme) {
+  const mode = theme === "light" || theme === "dark" ? theme : "auto";
   const root = document.documentElement;
-  if (theme === "light" || theme === "dark") {
-    root.setAttribute("data-theme", theme);
-    localStorage.setItem(THEME_KEY, theme);
-    $("btn-theme").textContent = theme === "dark" ? "Dark" : "Light";
+  if (mode === "light" || mode === "dark") {
+    root.setAttribute("data-theme", mode);
+    localStorage.setItem(THEME_KEY, mode);
   } else {
     root.removeAttribute("data-theme");
     localStorage.removeItem(THEME_KEY);
-    $("btn-theme").textContent = "Auto";
+  }
+  for (const btn of themeButtons) {
+    const active = btn.dataset.themeChoice === mode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
   }
 }
 applyTheme(localStorage.getItem(THEME_KEY) || "auto");
-$("btn-theme").addEventListener("click", () => {
-  const cur = localStorage.getItem(THEME_KEY) || "auto";
-  const next = cur === "auto" ? "dark" : cur === "dark" ? "light" : "auto";
-  applyTheme(next);
-});
+for (const btn of themeButtons) {
+  btn.addEventListener("click", () => applyTheme(btn.dataset.themeChoice));
+}
 
 // View switching (Configurator vs. Simulator)
 function switchView(view) {
