@@ -202,7 +202,7 @@ a:hover { text-decoration: underline; }
 /* Multi-Device & Firmware Release Selector Bar */
 .device-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr);
+  grid-template-columns: minmax(0, 1.95fr) minmax(240px, 1fr);
   gap: 14px;
   align-items: center;
   margin-bottom: 18px;
@@ -215,7 +215,7 @@ a:hover { text-decoration: underline; }
 
 .device-switcher {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -283,7 +283,36 @@ a:hover { text-decoration: underline; }
   padding: 4px 2px;
 }
 
-@media (max-width: 960px) {
+.serial-ref-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.serial-software-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.serial-software-table th,
+.serial-software-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.serial-software-table th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: var(--surface-2);
+}
+
+@media (max-width: 1060px) {
   .device-bar {
     grid-template-columns: 1fr;
   }
@@ -295,7 +324,16 @@ a:hover { text-decoration: underline; }
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 820px) {
+  .device-switcher {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .serial-ref-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
   .device-switcher {
     grid-template-columns: 1fr;
   }

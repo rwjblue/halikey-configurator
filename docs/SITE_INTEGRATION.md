@@ -53,8 +53,12 @@ The repository already includes [.github/workflows/pages.yml](../.github/workflo
 
 Just like `HaliKey-Flasher`, linking directly from WordPress pages to the static tool gives users the full viewport and avoids cross-origin iframe permission issues:
 
-- **Product page** (`https://electronics.halibut.com/product/halikey-pro/`):
-  - Add *"Web Configurator & Interactive Simulator"* under **Documentation and Firmware** (great for pre-purchase visitors who want to try the Simulator, and owners who want to configure presets over USB).
+- **Product pages** (`https://electronics.halibut.com/product/halikey-pro/` and `https://electronics.halibut.com/product/halikey/`):
+  - Link directly to each hardware model using the `?device=` query parameter so product pages land on the exact model:
+    - HaliKey Pro: `https://<host>/?device=pro` (or `?device=pro#simulator`)
+    - HaliKey MIDI+: `https://<host>/?device=midi-plus`
+    - HaliKey MIDI: `https://<host>/?device=midi`
+    - HaliKey Serial / v1: `https://<host>/?device=serial` (pinouts, software setup, and live `CTS`/`DSR`/`DCD` visualizer)
 - **Documentation hub** (`https://electronics.halibut.com/docs/`):
   - Add a **HaliKey Pro** section linking to the User Guide PDF, Firmware Flasher, and Web Configurator.
 - **HaliKey Pro User's Guide** (`HaliKey Pro User Guide.pdf`):

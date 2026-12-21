@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  ALL_DEVICE_IDS,
   DEVICE_IDS,
   LEGACY_PRESET_SCHEMA,
   PRESET_SCHEMA,
@@ -9,8 +10,11 @@ import {
   createEmptyPreset,
   createFactoryConfig,
   filterPresetForDevice,
+  getDeviceProfile,
   getDeviceSettingDefs,
+  parseDeviceQueryParam,
   resolveEffectiveConfig,
+  resolveUrlParams,
   validatePreset,
 } from "../src/model.js";
 import {
@@ -245,4 +249,40 @@ test("morse tokenizer handles <prosign> run-togethers and Farnsworth timing", ()
 
   assert.match(encodeMorseDisplay("e t"), /·\s+\/\s+−/);
   assert.ok(buildMessageTimeline("cq", { wpm: 20 }).length > 0);
+});
+
+test("parseDeviceQueryParam and resolveUrlParams support direct links for pro, midi-plus, midi, and serial", () => {
+  assert.deepEqual(ALL_DEVICE_IDS, ["pro", "midi-plus", "midi", "serial"]);
+  assert.equal(getDeviceProfile("serial").hasFirmware, false);
+
+  assert.equal(parseDeviceQueryParam("pro"), "pro");
+  assert.equal(parseDeviceQueryParam("HaliKey-Pro"), "pro");
+  assert.equal(parseDeviceQueryParam("midi-plus"), "midi-plus");
+  assert.equal(parseDeviceQueryParam("midi+"), "midi-plus");
+  assert.equal(parseDeviceQueryParam("MIDIPlus"), "midi-plus");
+  assert.equal(parseDeviceQueryParam("midi"), "midi");
+  assert.equal(parseDeviceQueryParam("serial"), "serial");
+  assert.equal(parseDeviceQueryParam("v1"), "serial");
+  assert.equal(parseDeviceQueryParam("unknown"), null);
+
+  assert.deepEqual(resolveUrlParams("?device=serial"), {
+    device: "serial",
+    hasExplicitDevice: true,
+    view: null,
+  });
+  assert.deepEqual(resolveUrlParams("?device=midi-plus&view=simulator"), {
+    device: "midi-plus",
+    hasExplicitDevice: true,
+    view: "simulator",
+  });
+  assert.deepEqual(resolveUrlParams("?model=midi"), {
+    device: "midi",
+    hasExplicitDevice: true,
+    view: null,
+  });
+  assert.deepEqual(resolveUrlParams(""), {
+    device: "pro",
+    hasExplicitDevice: false,
+    view: null,
+  });
 });

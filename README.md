@@ -4,11 +4,12 @@
 
 A zero-build, static web configurator, preset manager, and interactive hardware simulator for the configurable Halibut Electronics HaliKey lineup:
 
-- **[HaliKey Pro](https://electronics.halibut.com/product/halikey-pro/)** (RP2350 · hardware iambic keyer, ~2 ms sidetone, USB/Morse audio mixer, OLED menu, 4 message buttons, 3 rotary knobs, 11 remappable inputs)
-- **[HaliKey MIDI+](https://electronics.halibut.com/product/halikey-midi/)** (RP2040 · 3-input 3.5 mm TRRS jack with CTIA headset splitter support, 4 stored CW messages, single RGB Status LED, boot-time TRS Sleeve short detection)
-- **[HaliKey MIDI](https://electronics.halibut.com/product/halikey-midi/)** (RP2040 · 2-input 3.5 mm TRS jack, `/ptttip` parallel PTT switch support, 4 stored CW messages, single RGB Status LED)
+- **[HaliKey Pro](https://electronics.halibut.com/product/halikey-pro/)** (`?device=pro`) — RP2350 · hardware iambic keyer, ~2 ms sidetone, USB/Morse audio mixer, OLED menu, 4 message buttons, 3 rotary knobs, 11 remappable inputs
+- **[HaliKey MIDI+](https://electronics.halibut.com/product/halikey/)** (`?device=midi-plus`) — RP2040 · 3-input 3.5 mm TRRS jack with CTIA headset splitter support, 4 stored CW messages, single RGB Status LED, boot-time TRS Sleeve short detection
+- **[HaliKey MIDI](https://electronics.halibut.com/product/halikey/)** (`?device=midi`) — RP2040 · 2-input 3.5 mm TRS jack, `/ptttip` parallel PTT switch support, 4 stored CW messages, single RGB Status LED
+- **[HaliKey Serial / v1](https://electronics.halibut.com/product/halikey/)** (`?device=serial`) — FTDI hardware flow-control adapter (no firmware/CLI) · dedicated pinout, parallel PTT wiring, software setup reference, and live `CTS` / `DSR` / `DCD` signal visualizer
 
-*(Note: HaliKey Serial uses FTDI hardware flow-control lines with no firmware or serial CLI to configure.)*
+Deep-link any device (and optionally the Simulator tab) directly via query parameters, e.g. `?device=pro`, `?device=midi-plus`, `?device=midi`, `?device=serial`, or `?device=midi-plus#simulator` (`?view=simulator` is also supported).
 
 ## Key features
 

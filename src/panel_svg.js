@@ -319,11 +319,68 @@ function buildMidiDonglePanel(doc, container, { deviceModel, onSelect }) {
   };
 }
 
+function buildSerialDonglePanel(doc, container, { onSelect }) {
+  const root = doc.createElement("div");
+  root.className = "hk-enclosure hk-dongle-enclosure";
+
+  const box = doc.createElement("div");
+  box.className = "hk-view-box";
+  const cap = doc.createElement("div");
+  cap.className = "hk-view-caption";
+  cap.textContent = "HaliKey Serial (Half-Black / Half-Blue Case · FTDI Hardware Flow Control · No Firmware)";
+  box.append(cap);
+
+  const svg = el(doc, "svg", { viewBox: "0 0 560 190", class: "hk-svg", role: "img", "aria-label": "HaliKey Serial hardware dongle" });
+
+  // Left side USB-C port
+  const usbG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "USB-C FTDI Serial port" });
+  usbG.append(el(doc, "rect", { x: 26, y: 69, width: 58, height: 34, rx: 6, fill: "#1e293b", stroke: "#64748b", "stroke-width": 1.6 }));
+  usbG.append(el(doc, "rect", { x: 42, y: 79, width: 26, height: 14, rx: 7, fill: "#070b14", stroke: "#94a3b8", "stroke-width": 1.6 }));
+  usbG.append(el(doc, "text", { x: 55, y: 122, fill: "#cbd5e1", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "USB-C"));
+  usbG.append(el(doc, "text", { x: 55, y: 136, fill: "#7d93b3", "font-size": 9, "font-family": "var(--font-sans)", "text-anchor": "middle" }, "FTDI COM Port"));
+  usbG.addEventListener("click", () => onSelect?.("serial-software"));
+  svg.append(usbG);
+
+  // Authentic half-blue bottom edge + matte black top shell (matches HaliKey User Guide photo!)
+  svg.append(el(doc, "rect", { x: 94, y: 28, width: 324, height: 124, rx: 16, fill: "#38bdf8", stroke: "#7dd3fc", "stroke-width": 1.6 }));
+  svg.append(el(doc, "rect", { x: 96, y: 22, width: 320, height: 118, rx: 15, fill: "#141820", stroke: "#4a5a73", "stroke-width": 2.2 }));
+  svg.append(el(doc, "rect", { x: 103, y: 29, width: 306, height: 104, rx: 10, fill: "#1b2029", stroke: "#2d3748", "stroke-width": 1.2 }));
+
+  // Bold sky-blue "HaliKey / Serial" top silkscreen
+  svg.append(el(doc, "text", { x: 256, y: 73, fill: "#4fc3f7", "font-size": 34, "font-family": "var(--font-sans)", "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.02em" }, "HaliKey"));
+  svg.append(el(doc, "text", { x: 256, y: 112, fill: "#4fc3f7", "font-size": 34, "font-family": "var(--font-sans)", "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.03em" }, "Serial"));
+
+  // Right side 3.5mm TRS jack
+  const jackG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "3.5mm TRS socket (Tip CTS, Ring DSR/DCD)" });
+  jackG.append(el(doc, "rect", { x: 416, y: 66, width: 16, height: 40, rx: 3, fill: "#283244", stroke: "#64748b", "stroke-width": 1.5 }));
+  jackG.append(el(doc, "circle", { cx: 472, cy: 86, r: 22, fill: "#0f141e", stroke: "#64748b", "stroke-width": 2.2 }));
+  jackG.append(el(doc, "circle", { cx: 472, cy: 86, r: 11, fill: "#03060c" }));
+  jackG.append(el(doc, "line", { x1: 432, y1: 86, x2: 450, y2: 86, stroke: "#64748b", "stroke-width": 2, "stroke-dasharray": "3 3" }));
+  jackG.append(el(doc, "text", { x: 472, y: 125, fill: "#e2e8f0", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "3.5mm TRS"));
+  jackG.append(el(doc, "text", { x: 472, y: 139, fill: "#7d93b3", "font-size": 9, "font-family": "var(--font-sans)", "text-anchor": "middle" }, "Tip: CTS · Ring: DSR/DCD"));
+  jackG.addEventListener("click", () => onSelect?.("serial-wiring"));
+  svg.append(jackG);
+
+  // Signal legend along bottom
+  svg.append(el(doc, "text", { x: 280, y: 174, fill: "#9fb2cc", "font-size": 10, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "RS-232 Flow Control: Tip → CTS (Left / PTT) · Ring → DSR & DCD (Right) · Sleeve → Ground"));
+
+  box.append(svg);
+  root.append(box);
+  container.append(root);
+
+  return {
+    update() {},
+  };
+}
+
 export function createHardwarePanel(container, { deviceModel = "pro", mode = "configurator", onSelect = null, onButtonPress = null } = {}) {
   const doc = container.ownerDocument;
   container.textContent = "";
   if (deviceModel === "pro") {
     return buildProPanel(doc, container, { mode, onSelect, onButtonPress });
+  }
+  if (deviceModel === "serial") {
+    return buildSerialDonglePanel(doc, container, { onSelect });
   }
   return buildMidiDonglePanel(doc, container, { deviceModel, onSelect });
 }

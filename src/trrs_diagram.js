@@ -98,6 +98,40 @@ function drawMidiTrsDiagram(doc, mappings, pttTipOn) {
   return svg;
 }
 
+function drawSerialTrsDiagram(doc) {
+  const svg = el(doc, "svg", { viewBox: "0 0 388 142", class: "hk-svg", role: "img", "aria-label": "HaliKey Serial 3.5mm TRS pinout" });
+  svg.append(el(doc, "rect", { x: 1, y: 1, width: 386, height: 140, rx: 8, fill: "#0c1324", stroke: "#283a5e" }));
+  svg.append(el(doc, "text", { x: 14, y: 22, fill: "#e2eeff", "font-size": 12, "font-family": "var(--font-sans)", "font-weight": 800 }, "3.5mm TRS Socket (HaliKey Serial / v1)"));
+
+  svg.append(el(doc, "rect", { x: 256, y: 8, width: 120, height: 20, rx: 10, fill: "#0e2d20", stroke: "#00ad64" }));
+  svg.append(el(doc, "text", { x: 316, y: 21.5, fill: "#86efac", "font-size": 9.5, "font-family": "var(--font-mono)", "font-weight": 700, "text-anchor": "middle" }, "FTDI Flow Control"));
+
+  svg.append(el(doc, "polygon", { points: "16,78 28,68 44,68 44,88 28,88", fill: "#38bdf8" }));
+  svg.append(el(doc, "rect", { x: 44, y: 68, width: 4, height: 20, fill: "#05070d" }));
+  svg.append(el(doc, "rect", { x: 48, y: 68, width: 28, height: 20, fill: "#f472b6" }));
+  svg.append(el(doc, "rect", { x: 76, y: 68, width: 4, height: 20, fill: "#05070d" }));
+  svg.append(el(doc, "rect", { x: 80, y: 68, width: 36, height: 20, fill: "#94a3b8" }));
+  svg.append(el(doc, "rect", { x: 116, y: 62, width: 28, height: 32, rx: 4, fill: "#1e293b", stroke: "#64748b" }));
+  svg.append(el(doc, "text", { x: 130, y: 81, fill: "#cbd5e1", "font-size": 8.5, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "TRS"));
+
+  for (const [x, l] of [[31, "T"], [62, "R"], [98, "S"]]) {
+    svg.append(el(doc, "text", { x, y: 81.5, fill: "#05080f", "font-size": 9.5, "font-family": "var(--font-mono)", "font-weight": 800, "text-anchor": "middle" }, l));
+  }
+
+  const rows = [
+    { y: 50, color: "#38bdf8", text: "Tip → CTS (Left Paddle / PTT)", sub: "Wire parallel PTT switch across Tip & Sleeve" },
+    { y: 82, color: "#f472b6", text: "Ring → DSR & DCD (Right Paddle)", sub: "Leave Ring disconnected on PTT switch" },
+    { y: 114, color: "#94a3b8", text: "Sleeve → Common Ground", sub: "Contact closure to ground (pulled to 3.3V)" },
+  ];
+  for (const r of rows) {
+    svg.append(el(doc, "circle", { cx: 164, cy: r.y - 3, r: 4, fill: r.color }));
+    svg.append(el(doc, "text", { x: 174, y: r.y, fill: "#f1f5f9", "font-size": 10.5, "font-family": "var(--font-mono)", "font-weight": 700 }, r.text));
+    svg.append(el(doc, "text", { x: 174, y: r.y + 12, fill: "#7d93b3", "font-size": 8.5, "font-family": "var(--font-sans)" }, r.sub));
+  }
+
+  return svg;
+}
+
 export function renderTrrsDiagrams(container, effectiveMappings, { deviceModel = "pro", pttTipOn = true } = {}) {
   const doc = container.ownerDocument;
   container.textContent = "";
@@ -114,6 +148,8 @@ export function renderTrrsDiagrams(container, effectiveMappings, { deviceModel =
     wrap.append(
       drawTrrsSocketDiagram(doc, "3.5mm TRRS Socket (HaliKey MIDI+)", effectiveMappings, "paddle"),
     );
+  } else if (deviceModel === "serial") {
+    wrap.append(drawSerialTrsDiagram(doc));
   } else {
     wrap.append(
       drawMidiTrsDiagram(doc, effectiveMappings, pttTipOn),

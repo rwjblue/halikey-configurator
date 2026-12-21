@@ -1,9 +1,13 @@
 /**
  * Application entry point for the HaliKey Web Configurator & Simulator
- * (HaliKey Pro · HaliKey MIDI+ · HaliKey MIDI + Versioned Firmware Release Tree).
+ * (HaliKey Pro · HaliKey MIDI+ · HaliKey MIDI · HaliKey Serial + Versioned Firmware Release Tree).
+ *
+ * Supports direct deep-linking via query parameters:
+ *   ?device=pro | ?device=midi-plus | ?device=midi | ?device=serial
+ *   (plus optional ?view=simulator or #simulator)
  */
 
-import { DEFAULT_FIRMWARE_VERSION, getDeviceProfile } from "./model.js";
+import { DEFAULT_FIRMWARE_VERSION, getDeviceProfile, resolveUrlParams } from "./model.js";
 import { BUNDLED_RELEASES, ReleaseRegistry } from "./release_registry.js";
 import { VirtualHaliKeyPro } from "./sim/virtual_device.js";
 import { HaliKeyAudioEngine } from "./sim/audio_engine.js";
@@ -13,8 +17,6 @@ import { initSimulator } from "./ui_simulator.js";
 const $ = (id) => document.getElementById(id);
 
 // Optional branding & release-tree override (mirroring SmittyHalibut/RPI_Uploader branding.js).
-// Setting window.HALIKEY_CONFIG_BRANDING = { official: true } hides the
-// unofficial community notice when hosted officially by Halibut Electronics.
 const branding = globalThis.HALIKEY_CONFIG_BRANDING || {};
 if (branding.repoUrl) {
   $("header-repo-link").href = branding.repoUrl;
@@ -24,7 +26,7 @@ if (branding.official) {
   $("unofficial-banner").hidden = true;
   $("brand-subtitle").textContent = branding.subtitle || "Halibut Electronics · Configurator & Simulator";
   document.title = branding.title || "HaliKey Configurator & Simulator — Halibut Electronics";
-  $("footer-brand").innerHTML = "<strong>Halibut Electronics</strong> · HaliKey Web Configurator &amp; Simulator (Pro · MIDI+ · MIDI)";
+  $("footer-brand").innerHTML = "<strong>Halibut Electronics</strong> · HaliKey Web Configurator &amp; Simulator (Pro · MIDI+ · MIDI · Serial)";
 }
 
 // Versioned firmware release artifact registry
@@ -33,8 +35,10 @@ const releaseRegistry = new ReleaseRegistry({
   ...(branding.flasherBaseUrl ? { flasherBaseUrl: branding.flasherBaseUrl } : {}),
 });
 
-// Shared active device & firmware release state
-let activeDeviceModel = "pro";
+// Resolve initial device & view from URL (?device=pro|midi-plus|midi|serial)
+const initialParams = resolveUrlParams(window.location.search);
+let activeDeviceModel = initialParams.device;
+let currentView = initialParams.view || (window.location.hash === "#simulator" ? "simulator" : "configurator");
 let activeReleaseEntry = {
   requestedVersion: DEFAULT_FIRMWARE_VERSION,
   resolvedVersion: DEFAULT_FIRMWARE_VERSION,
@@ -46,14 +50,25 @@ let activeReleaseEntry = {
 };
 let deviceLocked = false;
 
+function syncUrl({ push = false } = {}) {
+  if (!history.replaceState) return;
+  const url = new URL(window.location.href);
+  url.searchParams.set("device", activeDeviceModel);
+  url.searchParams.delete("model");
+  url.searchParams.delete("view");
+  url.hash = currentView === "simulator" ? "#simulator" : "#configurator";
+  const next = `${url.pathname}${url.search}${url.hash}`;
+  if (push && history.pushState) history.pushState(null, "", next);
+  else history.replaceState(null, "", next);
+}
+
 // Shared simulator & audio instances so Configurator <-> Virtual HaliKey stay live-linked!
 const virtualDevice = new VirtualHaliKeyPro({
   now: performance.now(),
   deviceId: "7K3Q",
-  deviceModel: activeDeviceModel,
+  deviceModel: activeDeviceModel === "serial" ? "midi" : activeDeviceModel,
   firmwareVersion: DEFAULT_FIRMWARE_VERSION,
 });
-// Seed Msg 1 with a friendly example so users can trigger Msg 1 immediately in Simulator
 virtualDevice.execCommand("/msg 1 cq cq de n6mts n6mts k", performance.now());
 virtualDevice.saveNow(performance.now());
 
@@ -84,23 +99,23 @@ for (const btn of themeButtons) {
 }
 
 // View switching (Configurator vs. Simulator)
-function switchView(view) {
-  const isSim = view === "simulator";
+function switchView(view, { updateUrl = true } = {}) {
+  currentView = view === "simulator" ? "simulator" : "configurator";
+  const isSim = currentView === "simulator";
   $("view-configurator").hidden = isSim;
   $("view-simulator").hidden = !isSim;
   $("tab-configurator").classList.toggle("active", !isSim);
   $("tab-configurator").setAttribute("aria-pressed", String(!isSim));
   $("tab-simulator").classList.toggle("active", isSim);
   $("tab-simulator").setAttribute("aria-pressed", String(isSim));
-  if (history.replaceState) {
-    history.replaceState(null, "", isSim ? "#simulator" : "#configurator");
-  }
+  if (updateUrl) syncUrl();
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 $("tab-configurator").addEventListener("click", () => switchView("configurator"));
 $("tab-simulator").addEventListener("click", () => switchView("simulator"));
 $("intro-open-sim").addEventListener("click", () => switchView("simulator"));
+$("btn-serial-open-sim").addEventListener("click", () => switchView("simulator"));
 
 // Device & Release Bar UI synchronization
 const devicePills = [...document.querySelectorAll(".device-pill[data-device-choice]")];
@@ -133,41 +148,49 @@ function ensureReleaseOption(version, label = null) {
 }
 
 function renderDeviceBar() {
+  const profile = getDeviceProfile(activeDeviceModel);
+  const isSerial = !profile.hasFirmware;
+
   for (const pill of devicePills) {
     const active = pill.dataset.deviceChoice === activeDeviceModel;
     pill.classList.toggle("active", active);
     pill.setAttribute("aria-pressed", String(active));
     pill.disabled = deviceLocked && !active;
   }
-  releaseSelect.disabled = deviceLocked;
+  releaseSelect.disabled = deviceLocked || isSerial;
 
-  if (activeReleaseEntry) {
-    ensureReleaseOption(activeReleaseEntry.requestedVersion);
-    releaseSelect.value = activeReleaseEntry.requestedVersion;
-    const src = activeReleaseEntry.source;
-    if (activeReleaseEntry.schema?.legacy) {
-      releaseBadge.textContent = "Legacy";
-      releaseBadge.className = "badge";
-      releaseBadge.title = "Pre-rewrite HaliKey MIDI firmware";
-    } else if (src === "remote") {
-      releaseBadge.textContent = "Release tree";
-      releaseBadge.className = "badge badge-accent";
-      releaseBadge.title = `Fetched from ${activeReleaseEntry.url}`;
-    } else if (src === "bundled-fallback") {
-      releaseBadge.textContent = "Fallback";
-      releaseBadge.className = "badge";
-      releaseBadge.title = `Using bundled ${activeReleaseEntry.resolvedVersion} schema (remote artifact not found)`;
-    } else {
-      releaseBadge.textContent = "Bundled";
-      releaseBadge.className = "badge";
-      releaseBadge.title = `Built-in schema for firmware ${activeReleaseEntry.resolvedVersion}`;
+  if (isSerial) {
+    releaseBadge.textContent = "No firmware";
+    releaseBadge.className = "badge";
+    releaseBadge.title = "HaliKey Serial uses FTDI hardware flow control with no firmware";
+    lockNote.textContent = "HaliKey Serial is hardware-only (FTDI flow control) — no firmware to flash or configure. Link directly via ?device=serial.";
+  } else {
+    if (activeReleaseEntry) {
+      ensureReleaseOption(activeReleaseEntry.requestedVersion);
+      releaseSelect.value = activeReleaseEntry.requestedVersion;
+      const src = activeReleaseEntry.source;
+      if (activeReleaseEntry.schema?.legacy) {
+        releaseBadge.textContent = "Legacy";
+        releaseBadge.className = "badge";
+        releaseBadge.title = "Pre-rewrite HaliKey MIDI firmware";
+      } else if (src === "remote") {
+        releaseBadge.textContent = "Release tree";
+        releaseBadge.className = "badge badge-accent";
+        releaseBadge.title = `Fetched from ${activeReleaseEntry.url}`;
+      } else if (src === "bundled-fallback") {
+        releaseBadge.textContent = "Fallback";
+        releaseBadge.className = "badge";
+        releaseBadge.title = `Using bundled ${activeReleaseEntry.resolvedVersion} schema (remote artifact not found)`;
+      } else {
+        releaseBadge.textContent = "Bundled";
+        releaseBadge.className = "badge";
+        releaseBadge.title = `Built-in schema for firmware ${activeReleaseEntry.resolvedVersion}`;
+      }
     }
+    lockNote.textContent = deviceLocked
+      ? `Locked to connected USB ${profile.name} (${activeReleaseEntry?.requestedVersion || DEFAULT_FIRMWARE_VERSION}). Disconnect to switch models.`
+      : `Direct link: ?device=${profile.id} · Switch models freely offline or connect USB to auto-detect.`;
   }
-
-  const profile = getDeviceProfile(activeDeviceModel);
-  lockNote.textContent = deviceLocked
-    ? `Locked to connected USB ${profile.name} (${activeReleaseEntry?.requestedVersion || DEFAULT_FIRMWARE_VERSION}). Disconnect to switch models.`
-    : "Switch models & firmware releases freely offline, or connect USB to auto-detect hardware & release.";
 }
 
 const configurator = initConfigurator({
@@ -181,6 +204,7 @@ const configurator = initConfigurator({
     if (releaseEntry) activeReleaseEntry = releaseEntry;
     if (typeof locked === "boolean") deviceLocked = locked;
     renderDeviceBar();
+    syncUrl();
     simulator.refreshDevice();
   },
   onSwitchView: switchView,
@@ -194,31 +218,33 @@ const configurator = initConfigurator({
 const simulator = initSimulator({
   virtualDevice,
   audioEngine,
+  getActiveDevice: () => activeDeviceModel,
   onLinkConfigurator: () => {
     switchView("configurator");
     configurator.connectVirtual();
   },
 });
 
-async function selectDeviceModel(deviceModel) {
+async function selectDeviceModel(deviceModel, { updateUrl = true } = {}) {
   if (deviceLocked) return;
   const nextId = getDeviceProfile(deviceModel).id;
   if (nextId === activeDeviceModel) return;
   activeDeviceModel = nextId;
 
-  // If currently previewing legacy-midi and switching away from midi, reset to current unified release
-  if (activeReleaseEntry?.schema?.legacy && nextId !== "midi") {
-    activeReleaseEntry = await releaseRegistry.resolveRelease(releaseRegistry.getLatestVersion());
-    virtualDevice.setFirmwareVersion(activeReleaseEntry.resolvedVersion, performance.now());
-  }
-
-  virtualDevice.setDeviceModel(nextId, performance.now());
-  if (!virtualDevice.config.messages["1"]) {
-    virtualDevice.execCommand("/msg 1 cq cq de n6mts n6mts k", performance.now());
-    virtualDevice.saveNow(performance.now());
+  if (nextId !== "serial") {
+    if (activeReleaseEntry?.schema?.legacy && nextId !== "midi") {
+      activeReleaseEntry = await releaseRegistry.resolveRelease(releaseRegistry.getLatestVersion());
+      virtualDevice.setFirmwareVersion(activeReleaseEntry.resolvedVersion, performance.now());
+    }
+    virtualDevice.setDeviceModel(nextId, performance.now());
+    if (!virtualDevice.config.messages["1"]) {
+      virtualDevice.execCommand("/msg 1 cq cq de n6mts n6mts k", performance.now());
+      virtualDevice.saveNow(performance.now());
+    }
   }
 
   renderDeviceBar();
+  if (updateUrl) syncUrl();
   await configurator.setDeviceContext(activeDeviceModel, activeReleaseEntry);
   simulator.refreshDevice();
 }
@@ -226,9 +252,13 @@ async function selectDeviceModel(deviceModel) {
 for (const pill of devicePills) {
   pill.addEventListener("click", () => selectDeviceModel(pill.dataset.deviceChoice));
 }
+$("btn-jump-serial").addEventListener("click", () => {
+  selectDeviceModel("serial");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
 
 releaseSelect.addEventListener("change", async () => {
-  if (deviceLocked) return;
+  if (deviceLocked || activeDeviceModel === "serial") return;
   const version = releaseSelect.value;
   const isLegacy = version === "legacy-midi";
   activeReleaseEntry = await releaseRegistry.resolveRelease(version, { legacy: isLegacy });
@@ -238,8 +268,18 @@ releaseSelect.addEventListener("change", async () => {
   }
   virtualDevice.setFirmwareVersion(version, performance.now());
   renderDeviceBar();
+  syncUrl();
   await configurator.setDeviceContext(activeDeviceModel, activeReleaseEntry);
   simulator.refreshDevice();
+});
+
+// React if user navigates back/forward across ?device= links
+window.addEventListener("popstate", () => {
+  const params = resolveUrlParams(window.location.search);
+  selectDeviceModel(params.device, { updateUrl: false });
+  if (params.view || window.location.hash === "#simulator") {
+    switchView(params.view || "simulator", { updateUrl: false });
+  }
 });
 
 // Initialize release dropdown immediately with bundled entries, then refresh from release tree asynchronously
@@ -257,6 +297,4 @@ releaseRegistry.loadIndex().then(async (index) => {
   // Offline — bundled releases remain active
 });
 
-if (window.location.hash === "#simulator") {
-  switchView("simulator");
-}
+switchView(currentView, { updateUrl: initialParams.hasExplicitDevice || Boolean(initialParams.view) });

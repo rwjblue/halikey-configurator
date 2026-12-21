@@ -12,7 +12,7 @@ import { createHardwarePanel } from "./panel_svg.js";
 
 const $ = (id) => document.getElementById(id);
 
-export function initSimulator({ virtualDevice, audioEngine, onLinkConfigurator }) {
+export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, onLinkConfigurator }) {
   let audioOn = false;
   let ctrlPaddles = false;
   let midiAccess = null;
@@ -21,33 +21,58 @@ export function initSimulator({ virtualDevice, audioEngine, onLinkConfigurator }
   let mountedDeviceModel = null;
   let panel = null;
   const latchedInputs = new Set();
+  const serialLines = { tip: false, ring: false };
+  const serialLog = [];
 
   const padButtons = [...document.querySelectorAll(".key-pad")];
 
+  function currentSimDeviceId() {
+    return getActiveDevice?.() || virtualDevice.deviceModel || "pro";
+  }
+
   function updateAudioButtonLabel() {
-    const profile = getDeviceProfile(virtualDevice.deviceModel);
+    const profile = getDeviceProfile(currentSimDeviceId());
     const btn = $("btn-sim-audio");
     if (profile.hasAudio) {
       btn.textContent = audioOn ? "Audio On" : "Enable Audio";
       btn.title = "Hear simulated HaliKey Pro hardware sidetone and RX audio mix";
     } else {
       btn.textContent = audioOn ? "Sim CW Tone On" : "Enable Sim CW Tone";
-      btn.title = "Real HaliKey MIDI has no speaker — this simulates computer software sidetone when MIDI Notes 20/21/30 fire";
+      btn.title = `Real ${profile.name} has no speaker — this simulates computer software sidetone when paddles are keyed`;
     }
     btn.classList.toggle("btn-primary", !audioOn);
     btn.classList.toggle("btn-secondary", audioOn);
   }
 
+  function setSimInput(inputId, down) {
+    if (currentSimDeviceId() === "serial") {
+      if (inputId === "paddle-tip" && serialLines.tip !== down) {
+        serialLines.tip = down;
+        serialLog.push(`CTS       ${down ? "ASSERTED (LOW)" : "RELEASED      "}  ← Tip (Left Paddle / PTT)`);
+        $("sim-midi-log").textContent = serialLog.slice(-40).join("\n");
+        $("sim-midi-log").scrollTop = $("sim-midi-log").scrollHeight;
+      } else if (inputId === "paddle-ring" && serialLines.ring !== down) {
+        serialLines.ring = down;
+        serialLog.push(`DSR + DCD ${down ? "ASSERTED (LOW)" : "RELEASED      "}  ← Ring (Right Paddle)`);
+        $("sim-midi-log").textContent = serialLog.slice(-40).join("\n");
+        $("sim-midi-log").scrollTop = $("sim-midi-log").scrollHeight;
+      }
+      return;
+    }
+    virtualDevice.setInput(inputId, down, performance.now());
+  }
+
   function syncDeviceLayout() {
-    const devId = virtualDevice.deviceModel;
+    const devId = currentSimDeviceId();
     const profile = getDeviceProfile(devId);
+    const isSerial = devId === "serial";
     if (mountedDeviceModel !== devId || !panel) {
       mountedDeviceModel = devId;
       panel = createHardwarePanel($("sim-panel-mount"), {
         deviceModel: devId,
         mode: "simulator",
         onButtonPress: (inputId, down) => {
-          virtualDevice.setInput(inputId, down, performance.now());
+          setSimInput(inputId, down);
         },
       });
     }
@@ -57,15 +82,32 @@ export function initSimulator({ virtualDevice, audioEngine, onLinkConfigurator }
       ? "Behavioral simulation of HaliKey Pro v3.0: live iambic keying, ~2ms hardware sidetone, USB/Morse volume mixing, OLED menu, plug short detection, and MoMIDI output."
       : profile.id === "midi-plus"
         ? "Behavioral simulation of HaliKey MIDI+: 3-input TRRS jack, boot-time TRS Sleeve short detection, stored CW messages over Note 30, single RGB Status LED, and MoMIDI output."
-        : "Behavioral simulation of HaliKey MIDI: 2-input TRS jack with /ptttip (parallel PTT on Tip), stored CW messages over Note 30, single RGB Status LED, and MoMIDI output.";
+        : profile.id === "serial"
+          ? "Hardware signal visualizer for HaliKey Serial (FTDI): press Tip or Ring below to see RS-232 CTS and DSR/DCD flow-control line transitions."
+          : "Behavioral simulation of HaliKey MIDI: 2-input TRS jack with /ptttip (parallel PTT on Tip), stored CW messages over Note 30, single RGB Status LED, and MoMIDI output.";
 
     $("sim-hw-title").textContent = `Virtual ${profile.name}`;
+    $("btn-sim-connect-config").hidden = isSerial;
+    $("btn-sim-power-cycle").hidden = isSerial;
     $("sim-rx-audio-wrap").hidden = !profile.hasAudio;
     $("sim-pro-knobs-wrap").hidden = !profile.hasKnobs;
     $("sim-pro-menu-wrap").hidden = !profile.hasOled;
-    $("sim-midi-msg-wrap").hidden = profile.hasOled;
+    $("sim-midi-msg-wrap").hidden = profile.hasOled || isSerial;
     $("sim-plug-lab-wrap").hidden = !profile.hasTrrsSleeve;
     $("sim-plug-ptt-wrap").hidden = !profile.hasPttSocket;
+    $("sim-midi-pills").hidden = isSerial;
+    $("sim-serial-pills").hidden = !isSerial;
+    $("sim-cli-card").hidden = isSerial;
+    $("sim-monitor-heading").textContent = isSerial ? "RS-232 Flow Control Monitor" : "MoMIDI Output Monitor";
+    $("sim-monitor-desc").textContent = isSerial
+      ? "Live FTDI RS-232 flow-control transitions (Tip → CTS for Left Paddle/PTT; Ring → DSR & DCD for Right Paddle)."
+      : "Live MIDI Note events sent by the simulated HaliKey (Notes 20/21 paddles, 30 straight key / messages, 31 PTT).";
+
+    if (isSerial) {
+      $("sim-midi-log").textContent = serialLog.slice(-40).join("\n");
+    } else {
+      lastRenderedMidiLen = -1;
+    }
 
     for (const pad of padButtons) {
       pad.hidden = !profile.digitalInputs.includes(pad.dataset.input);
@@ -150,19 +192,19 @@ export function initSimulator({ virtualDevice, audioEngine, onLinkConfigurator }
       if (e.shiftKey) {
         if (latchedInputs.has(inputId)) {
           latchedInputs.delete(inputId);
-          virtualDevice.setInput(inputId, false, performance.now());
+          setSimInput(inputId, false);
         } else {
           latchedInputs.add(inputId);
-          virtualDevice.setInput(inputId, true, performance.now());
+          setSimInput(inputId, true);
         }
         return;
       }
       latchedInputs.delete(inputId);
-      virtualDevice.setInput(inputId, true, performance.now());
+      setSimInput(inputId, true);
     });
     const release = () => {
       if (latchedInputs.has(inputId)) return;
-      virtualDevice.setInput(inputId, false, performance.now());
+      setSimInput(inputId, false);
     };
     pad.addEventListener("pointerup", release);
     pad.addEventListener("pointerleave", release);
@@ -196,7 +238,7 @@ export function initSimulator({ virtualDevice, audioEngine, onLinkConfigurator }
     else if (e.key.toLowerCase() === "o") candidate = "ohis-ptt";
 
     if (!candidate) return null;
-    const profile = getDeviceProfile(virtualDevice.deviceModel);
+    const profile = getDeviceProfile(currentSimDeviceId());
     return profile.digitalInputs.includes(candidate) ? candidate : null;
   }
 
@@ -205,7 +247,7 @@ export function initSimulator({ virtualDevice, audioEngine, onLinkConfigurator }
     const inp = mapKeyEventToInput(e);
     if (!inp) return;
     e.preventDefault();
-    virtualDevice.setInput(inp, true, performance.now());
+    setSimInput(inp, true);
   });
 
   window.addEventListener("keyup", (e) => {
@@ -213,7 +255,7 @@ export function initSimulator({ virtualDevice, audioEngine, onLinkConfigurator }
     const inp = mapKeyEventToInput(e);
     if (!inp) return;
     e.preventDefault();
-    virtualDevice.setInput(inp, false, performance.now());
+    setSimInput(inp, false);
   });
 
   // WebMIDI hardware key input (drives the simulator from a real HaliKey MIDI / Vail adapter!)
@@ -270,9 +312,10 @@ export function initSimulator({ virtualDevice, audioEngine, onLinkConfigurator }
     onLinkConfigurator();
   });
 
-  // MoMIDI clear & Virtual Serial Console
+  // MoMIDI / Serial log clear & Virtual Serial Console
   $("btn-sim-midi-clear").addEventListener("click", () => {
     virtualDevice.midiLog = [];
+    serialLog.length = 0;
     lastRenderedMidiLen = 0;
     $("sim-midi-log").textContent = "";
   });
@@ -300,9 +343,32 @@ export function initSimulator({ virtualDevice, audioEngine, onLinkConfigurator }
   // --- Real-Time Animation Loop ---
   function renderFrame() {
     const now = performance.now();
-    if (virtualDevice.deviceModel !== mountedDeviceModel) {
+    const devId = currentSimDeviceId();
+    if (devId !== mountedDeviceModel) {
       syncDeviceLayout();
     }
+
+    if (devId === "serial") {
+      audioEngine.updateParams({ freq: 650, rampMs: 5, rxGain: 0, sidetoneGain: 0.45 });
+      audioEngine.setKeyDown(Boolean(serialLines.tip || serialLines.ring));
+      $("sim-device-id-label").textContent = "FTDI USB Serial · No Firmware";
+
+      for (const pad of padButtons) {
+        const id = pad.dataset.input;
+        if (id !== "paddle-tip" && id !== "paddle-ring") continue;
+        const lbl = pad.querySelector(`[data-map-label="${id}"]`);
+        if (lbl) lbl.textContent = id === "paddle-tip" ? "CTS (Left / PTT)" : "DSR & DCD (Right)";
+        pad.classList.remove("is-disabled-input");
+        pad.classList.toggle("is-active", id === "paddle-tip" ? serialLines.tip : serialLines.ring);
+      }
+      for (const pill of document.querySelectorAll("#sim-serial-pills .midi-pill")) {
+        const line = pill.dataset.serialLine;
+        pill.classList.toggle("is-on", line === "cts" ? serialLines.tip : serialLines.ring);
+      }
+      requestAnimationFrame(renderFrame);
+      return;
+    }
+
     virtualDevice.step(now);
 
     const profile = getDeviceProfile(virtualDevice.deviceModel);

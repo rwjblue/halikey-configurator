@@ -52,7 +52,7 @@
             <span class="brand-title">HaliKey</span>
             <span class="unofficial-badge" id="unofficial-badge" title="Unofficial community project by Rob N1RWJ — not affiliated with or endorsed by Halibut Electronics">Unofficial · N1RWJ</span>
           </div>
-          <div class="brand-sub" id="brand-subtitle">Configurator &amp; Simulator · Pro, MIDI+, &amp; MIDI</div>
+          <div class="brand-sub" id="brand-subtitle">Configurator &amp; Simulator · Pro, MIDI+, MIDI, &amp; Serial</div>
         </div>
       </div>
 
@@ -118,6 +118,10 @@
           <span class="device-pill-title">HaliKey MIDI</span>
           <span class="device-pill-meta">RP2040 · 2 TRS inputs · PTT on Tip</span>
         </button>
+        <button type="button" class="device-pill" data-device-choice="serial" aria-pressed="false">
+          <span class="device-pill-title">HaliKey Serial</span>
+          <span class="device-pill-meta">FTDI · No firmware · CTS / DSR / DCD</span>
+        </button>
       </div>
 
       <div class="release-selector-box">
@@ -143,8 +147,8 @@
           <h1 id="config-page-heading">HaliKey Pro Configurator</h1>
           <p class="muted" id="config-page-intro">
             <span id="config-page-intro-lead">Plan input remappings, keyer timing, audio mixing, PTT break-in, and CW messages offline —</span>
-            save presets locally, share as JSON or native <code>/dump</code> scripts, or connect over USB Serial (Chrome/Edge)
-            or to the built-in <button type="button" class="link-btn" id="intro-open-sim">Interactive Simulator</button>.
+            <span id="config-page-intro-tail">save presets locally, share as JSON or native <code>/dump</code> scripts, or connect over USB Serial (Chrome/Edge) or to the built-in</span>
+            <button type="button" class="link-btn" id="intro-open-sim">Interactive Simulator</button>.
           </p>
         </div>
         <div class="intro-links">
@@ -155,6 +159,72 @@
         </div>
       </div>
 
+      <!-- HaliKey Serial (Hardware-Only Reference & Wiring View) -->
+      <div id="serial-reference-view" class="view-section" hidden>
+        <section class="card">
+          <div class="row spread">
+            <div>
+              <h2>HaliKey Serial / HaliKey v1 — No Firmware to Configure</h2>
+              <p class="small muted">
+                HaliKey Serial (half-black / half-blue case) and original HaliKey v1 (blue heat-shrink) are hardware-only FTDI USB-to-Serial adapters.
+                They use RS-232 flow-control lines directly, with no firmware to flash, no serial CLI, and no stored CW messages — all setup happens in your radio software.
+              </p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-serial-open-sim">Test CTS / DSR Signals in Simulator →</button>
+          </div>
+          <div id="serial-panel-mount" class="panel-mount"></div>
+        </section>
+
+        <div class="serial-ref-grid">
+          <section class="card" id="sec-serial-wiring">
+            <h2>3.5mm TRS Pinout &amp; Parallel PTT Wiring</h2>
+            <p class="small muted">
+              Wire Morse paddles as a standard stereo TRS plug. To connect paddles and a PTT switch at the same time, wire the PTT switch in parallel between <strong>Tip</strong> and <strong>Sleeve</strong> — leave <strong>Ring</strong> disconnected on the PTT switch.
+            </p>
+            <div id="serial-wiring-mount"></div>
+            <div class="alert" style="margin-top: 8px;">
+              <strong>Need independent PTT without parallel wiring?</strong>
+              <div>HaliKey MIDI+ and HaliKey Pro add a dedicated 3rd input (Sleeve) for CTIA headset splitters and support iOS/iPadOS and Remote Ham Radio.</div>
+            </div>
+          </section>
+
+          <section class="card" id="sec-serial-software">
+            <h2>Known Supported Software Setup</h2>
+            <p class="small muted">
+              HaliKey Serial appears as an FTDI USB Serial Port (Windows may require <a href="https://ftdichip.com/drivers/vcp-drivers/" target="_blank" rel="noopener">FTDI VCP drivers ↗</a>). iOS/iPadOS and web browsers cannot read serial flow-control lines — use HaliKey MIDI/MIDI+ or Pro for those platforms.
+            </p>
+            <table class="serial-software-table">
+              <thead>
+                <tr>
+                  <th>Software</th>
+                  <th>Configuration</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>SmartSDR for Windows</strong><br /><span class="small muted">(PTT only)</span></td>
+                  <td>SmartSDR CAT → Add Port: Protocol <code>PTT</code>, Type <code>Serial (Existing)</code>, select COM port, enable <code>RTS</code> (not DTR), Polarity <code>Active Low</code>. Set Mic input to <code>PC</code> with <code>DAX</code> off.</td>
+                </tr>
+                <tr>
+                  <td><strong>NetKeyer</strong><br /><span class="small muted">(CW + PTT for Flex)</span></td>
+                  <td>Input Type: <code>Serial Port (HaliKey v1)</code>, select COM port, and click <strong>Connect</strong>.</td>
+                </tr>
+                <tr>
+                  <td><strong>Ham Radio Apps</strong><br /><span class="small muted">(macOS only)</span></td>
+                  <td><code>Tools → CW Keyer</code> → select <code>usbserial-…</code> → click <strong>Enable</strong> → check <strong>For CW</strong> / <strong>For PTT</strong> with Serial Pin set to <code>CTS</code>.</td>
+                </tr>
+                <tr>
+                  <td><strong>Software Defined Connectors</strong></td>
+                  <td>Select the FTDI COM/serial port and map <code>CTS</code> (Tip: Left / PTT) and <code>DSR</code>/<code>DCD</code> (Ring: Right).</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        </div>
+      </div>
+
+      <!-- Configurable Firmware Device Sections (Pro / MIDI+ / MIDI) -->
+      <div id="configurable-device-sections" class="view-section">
       <!-- Connection Card -->
       <section class="card connection-card" id="connection-section" aria-labelledby="conn-heading">
         <div class="row spread">
@@ -444,9 +514,9 @@
       </section>
 
       <p class="small muted serial-note">
-        Looking for <strong>HaliKey Serial</strong> (v1 / FTDI)? HaliKey Serial uses hardware flow-control lines (CTS/DSR/DCD) with no firmware or serial CLI to configure — see the
-        <a href="https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20User%20Guide.pdf" target="_blank" rel="noopener">HaliKey User's Guide ↗</a>.
+        Have a <strong>HaliKey Serial</strong> (v1 / FTDI)? Switch to <button type="button" class="link-btn" id="btn-jump-serial">HaliKey Serial</button> above (or link directly via <code>?device=serial</code>) for pinouts and software setup.
       </p>
+      </div>
     </section>
 
     <!-- SIMULATOR VIEW -->
@@ -604,13 +674,13 @@
         </section>
       </div>
 
-      <!-- MoMIDI Monitor & Virtual Console -->
-      <div class="sim-bottom-grid">
-        <section class="card" aria-label="MoMIDI Event Monitor">
+      <!-- MoMIDI / RS-232 Monitor & Virtual Console -->
+      <div class="sim-bottom-grid" id="sim-bottom-grid">
+        <section class="card" aria-label="Output Event Monitor">
           <div class="row spread">
             <div>
-              <h2>MoMIDI Output Monitor</h2>
-              <p class="small muted">Live MIDI Note events sent by the simulated HaliKey (Notes 20/21 paddles, 30 straight key / messages, 31 PTT).</p>
+              <h2 id="sim-monitor-heading">MoMIDI Output Monitor</h2>
+              <p class="small muted" id="sim-monitor-desc">Live MIDI Note events sent by the simulated HaliKey (Notes 20/21 paddles, 30 straight key / messages, 31 PTT).</p>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-midi-clear">Clear</button>
           </div>
@@ -620,10 +690,15 @@
             <span class="midi-pill" data-role="straight">Note 30 · Straight Key</span>
             <span class="midi-pill" data-role="ptt">Note 31 · PTT</span>
           </div>
+          <div class="midi-state-pills" id="sim-serial-pills" hidden>
+            <span class="midi-pill" data-serial-line="cts">CTS · Tip (Left Paddle / PTT)</span>
+            <span class="midi-pill" data-serial-line="dsr">DSR · Ring (Right Paddle)</span>
+            <span class="midi-pill" data-serial-line="dcd">DCD · Ring (Right Paddle)</span>
+          </div>
           <pre id="sim-midi-log" class="terminal-log"></pre>
         </section>
 
-        <section class="card" aria-label="Simulator Serial Console">
+        <section class="card" id="sim-cli-card" aria-label="Simulator Serial Console">
           <div class="row spread">
             <div>
               <h2>Virtual Serial Console</h2>

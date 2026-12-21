@@ -6,8 +6,9 @@ This site deploys continuously from `main` without versioned releases. Notable u
 
 ### Added
 
-- **Multi-device support (HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI):**
-  - Top model & firmware release bar to switch between **HaliKey Pro**, **HaliKey MIDI+**, and **HaliKey MIDI** offline, or auto-detect hardware model and firmware version over USB WebSerial (`VID 0x2E8A`, `PID 0x10CD` Pro and `PID 0x10CC` MIDI/MIDI+).
+- **Multi-device support & direct deep-link query params (`?device=pro`, `?device=midi-plus`, `?device=midi`, `?device=serial`):**
+  - Top model & firmware release bar to switch between **HaliKey Pro**, **HaliKey MIDI+**, **HaliKey MIDI**, and **HaliKey Serial** offline (automatically syncing `?device=<id>` in the URL), or auto-detect firmware devices over USB WebSerial (`VID 0x2E8A`, `PID 0x10CD` Pro and `PID 0x10CC` MIDI/MIDI+).
+  - Dedicated **HaliKey Serial / v1** view (`?device=serial`) featuring the half-black / half-blue hardware SVG visual, 3.5 mm TRS (`Tip → CTS`, `Ring → DSR & DCD`) + parallel PTT wiring diagram, Known Supported Software quick-setup table, and live RS-232 `CTS` / `DSR` / `DCD` signal tester in the Simulator tab.
   - Distinct interactive SVG hardware visuals for HaliKey MIDI+ and HaliKey MIDI (compact black dongle with sky-blue silkscreen, USB-C, 3.5 mm TRRS/TRS socket, and live RGB Status LED) alongside the 3-view HaliKey Pro v3.0 enclosure.
   - Adaptive configurator sections, wiring guides (TRRS + CTIA splitter for MIDI+, 3.5 mm TRS + live `/ptttip` status for original MIDI), device-scoped `/dump` diffs, `/ptttip` support, MIDI-specific labels & defaults (`ledbrightness` 100% on MIDI/MIDI+), and starter presets for all three devices (`halikey-preset-v1` schema, backward-compatible with `halikey-pro-preset-v1`).
   - Adaptive interactive simulator for HaliKey MIDI+ and HaliKey MIDI with `/sendmsg 1–4` triggers, TRS boot-short testing (MIDI+), `/ptttip` dual-note simulation (MIDI), and optional simulated software CW sidetone.

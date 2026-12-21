@@ -84,6 +84,8 @@ export const DEVICE_PROFILES = Object.freeze({
     name: "HaliKey Pro",
     shortName: "Pro",
     tagline: "Hardware keyer · USB Audio · OLED · 11 inputs + 3 knobs",
+    configurable: true,
+    hasFirmware: true,
     chip: "RP2350",
     bootloaderDrive: "RP2350",
     usbPid: USB_PID_PRO,
@@ -117,6 +119,8 @@ export const DEVICE_PROFILES = Object.freeze({
     name: "HaliKey MIDI+",
     shortName: "MIDI+",
     tagline: "USB MIDI dongle · 3 TRRS inputs (Tip/Ring/Sleeve) · 4 messages",
+    configurable: true,
+    hasFirmware: true,
     chip: "RP2040",
     bootloaderDrive: "RPI-RP2",
     usbPid: USB_PID_MIDI,
@@ -148,6 +152,8 @@ export const DEVICE_PROFILES = Object.freeze({
     name: "HaliKey MIDI",
     shortName: "MIDI",
     tagline: "USB MIDI dongle · 2 TRS inputs + PTT on Tip · 4 messages",
+    configurable: true,
+    hasFirmware: true,
     chip: "RP2040",
     bootloaderDrive: "RPI-RP2",
     usbPid: USB_PID_MIDI,
@@ -175,12 +181,75 @@ export const DEVICE_PROFILES = Object.freeze({
       ptttip: true,
     }),
   }),
+  serial: Object.freeze({
+    id: "serial",
+    name: "HaliKey Serial",
+    shortName: "Serial",
+    tagline: "FTDI serial flow-control adapter · No firmware · Tip→CTS, Ring→DSR/DCD",
+    configurable: false,
+    hasFirmware: false,
+    chip: "FTDI",
+    bootloaderDrive: null,
+    usbPid: null,
+    userGuideUrl: "https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20User%20Guide.pdf",
+    productUrl: "https://electronics.halibut.com/product/halikey/",
+    hardwareVersion: "Serial / v1",
+    hasOled: false,
+    hasAudio: false,
+    hasKnobs: false,
+    hasHardwareKeyer: false,
+    hasPttSocket: false,
+    hasOhis: false,
+    hasButtons: false,
+    hasTrrsSleeve: false,
+    hasPlayMsg: false,
+    digitalInputs: Object.freeze(["paddle-tip", "paddle-ring"]),
+    knobInputs: Object.freeze([]),
+    settings: Object.freeze([]),
+    defaultOverrides: Object.freeze({}),
+  }),
 });
 
 export const DEVICE_IDS = Object.freeze(["pro", "midi-plus", "midi"]);
+export const ALL_DEVICE_IDS = Object.freeze(["pro", "midi-plus", "midi", "serial"]);
 
 export function getDeviceProfile(deviceId = "pro") {
   return DEVICE_PROFILES[deviceId] || DEVICE_PROFILES.pro;
+}
+
+/**
+ * Parse a `?device=` query parameter value (case-insensitive, supports friendly aliases).
+ * Returns "pro" | "midi-plus" | "midi" | "serial", or null if unrecognized.
+ */
+export function parseDeviceQueryParam(raw) {
+  if (raw === null || raw === undefined) return null;
+  const normalized = String(raw).trim().toLowerCase().replace(/^halikey[-_\s]?/, "");
+  if (!normalized) return null;
+  if (normalized === "pro" || normalized === "v3") return "pro";
+  if (normalized === "midi-plus" || normalized === "midi+" || normalized === "midiplus" || normalized === "midi_plus" || normalized === "midi plus") {
+    return "midi-plus";
+  }
+  if (normalized === "midi") return "midi";
+  if (normalized === "serial" || normalized === "v1" || normalized === "ftdi") return "serial";
+  return null;
+}
+
+/**
+ * Read initial device and optional view from a URL search string (e.g. `?device=serial&view=simulator`).
+ */
+export function resolveUrlParams(search = "") {
+  const params = new URLSearchParams(String(search || ""));
+  const rawDevice = params.get("device") ?? params.get("model");
+  const parsedDevice = parseDeviceQueryParam(rawDevice);
+  const rawView = (params.get("view") || "").trim().toLowerCase();
+  const view = rawView === "simulator" || rawView === "sim"
+    ? "simulator"
+    : (rawView === "configurator" || rawView === "config" ? "configurator" : null);
+  return {
+    device: parsedDevice || "pro",
+    hasExplicitDevice: parsedDevice !== null,
+    view,
+  };
 }
 
 export const SETTING_DEFS = Object.freeze([

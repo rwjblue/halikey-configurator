@@ -76,7 +76,8 @@ export function initConfigurator({
   onConnectionChange,
 }) {
   const initialDevice = getActiveDevice?.() || "pro";
-  let draft = clonePreset(getBuiltinPresetsForDevice(initialDevice)[0]);
+  const initialDraftDevice = initialDevice === "serial" ? "pro" : initialDevice;
+  let draft = clonePreset(getBuiltinPresetsForDevice(initialDraftDevice)[0]);
   delete draft.id;
   let draftDirty = false;
   let transport = null;
@@ -90,6 +91,7 @@ export function initConfigurator({
 
   let mountedPanelDevice = null;
   let panel = null;
+  let serialPanelMounted = false;
 
   function activeDeviceId() {
     return getActiveDevice?.() || "pro";
@@ -289,6 +291,34 @@ export function initConfigurator({
   // --- Adaptive Device Chrome ---
   function renderDeviceChrome() {
     const profile = activeProfile();
+    const isSerial = !profile.hasFirmware;
+
+    $("serial-reference-view").hidden = !isSerial;
+    $("configurable-device-sections").hidden = isSerial;
+
+    if (isSerial) {
+      $("config-page-heading").textContent = "HaliKey Serial Reference & Wiring Guide";
+      $("config-page-intro-lead").textContent = "HaliKey Serial uses FTDI hardware flow-control lines (CTS, DSR, DCD) with no firmware to configure —";
+      $("config-page-intro-tail").textContent = "see the TRS pinout and software setup below, or test CTS / DSR / DCD signals in the";
+      $("link-user-guide").href = profile.userGuideUrl;
+      $("link-user-guide").textContent = "HaliKey User Guide (PDF) ↗";
+      $("link-product-page").href = profile.productUrl;
+      $("link-product-page").textContent = "HaliKey Product Page ↗";
+      if (!serialPanelMounted) {
+        serialPanelMounted = true;
+        createHardwarePanel($("serial-panel-mount"), {
+          deviceModel: "serial",
+          mode: "configurator",
+          onSelect: (target) => {
+            if (target === "serial-wiring") $("sec-serial-wiring").scrollIntoView({ behavior: "smooth" });
+            if (target === "serial-software") $("sec-serial-software").scrollIntoView({ behavior: "smooth" });
+          },
+        });
+        renderTrrsDiagrams($("serial-wiring-mount"), {}, { deviceModel: "serial" });
+      }
+      return;
+    }
+
     ensurePanel(profile.id);
 
     $("config-page-heading").textContent = `${profile.name} Configurator`;
@@ -297,7 +327,8 @@ export function initConfigurator({
       : profile.id === "midi-plus"
         ? "Plan 3.5mm TRRS input remappings (including CTIA headset splitter PTT), stored CW message timing, and PTT break-in offline —"
         : "Plan 3.5mm TRS input remappings, /ptttip parallel PTT, stored CW message timing, and PTT break-in offline —";
-    $("btn-include-keyer").textContent = profile.hasKeyer ? "Include all Keyer" : "Include all Timing";
+    $("config-page-intro-tail").innerHTML = "save presets locally, share as JSON or native <code>/dump</code> scripts, or connect over USB Serial (Chrome/Edge) or to the built-in";
+    $("btn-include-keyer").textContent = profile.hasHardwareKeyer ? "Include all Keyer" : "Include all Timing";
     $("link-user-guide").href = profile.userGuideUrl;
     $("link-user-guide").textContent = profile.id === "pro" ? "Pro User Guide (PDF) ↗" : "MIDI User Guide (PDF) ↗";
     $("link-product-page").href = profile.productUrl;
@@ -316,7 +347,7 @@ export function initConfigurator({
 
     $("nav-pill-audio").hidden = !profile.hasAudio;
     $("sec-audio").hidden = !profile.hasAudio;
-    $("nav-pill-keyer").textContent = profile.hasKeyer ? "2. Keyer & Timing" : "2. Message Timing";
+    $("nav-pill-keyer").textContent = profile.hasHardwareKeyer ? "2. Keyer & Timing" : "2. Message Timing";
     $("nav-pill-ptt").textContent = profile.hasAudio ? "4. PTT & Break-In" : "3. PTT & Break-In";
     $("nav-pill-messages").textContent = profile.hasAudio ? "5. CW Messages" : "4. CW Messages";
     $("nav-pill-device").textContent = profile.hasAudio ? "6. Device & Firmware" : "5. Device & Firmware";
@@ -347,14 +378,14 @@ export function initConfigurator({
       ? "Updates live from your Tip/Ring mappings and /ptttip setting."
       : "Updates automatically from your mappings.";
 
-    $("sec-keyer-h").textContent = profile.hasKeyer ? "Keyer & Timing" : "Message Speed, Timing & Input";
-    $("sec-keyer-desc").textContent = profile.hasKeyer
+    $("sec-keyer-h").textContent = profile.hasHardwareKeyer ? "Keyer & Timing" : "Message Speed, Timing & Input";
+    $("sec-keyer-desc").textContent = profile.hasHardwareKeyer
       ? "Keyer mode, speeds, weights, debounce, and MoMIDI timing."
       : "Stored CW message speed & weights, paddle swap, debounce, and MoMIDI timing. Paddles send raw MIDI Notes 20 & 21 to your computer software keyer.";
 
     $("sec-ptt-desc").textContent = profile.id === "midi"
       ? "Configure /ptttip (parallel PTT switch on Tip) and automatic MIDI Note 31 PTT with stored CW messages."
-      : profile.hasKeyer
+      : profile.hasHardwareKeyer
         ? "Assert MIDI Note 31 automatically when keying or sending CW messages, with lead delay and hang time."
         : "Assert MIDI Note 31 automatically when sending stored CW messages, with lead delay and hang time.";
 
@@ -952,8 +983,9 @@ export function initConfigurator({
 
   function render() {
     renderDeviceChrome();
-    const effective = getEffectiveConfig();
     const profile = activeProfile();
+    if (!profile.hasFirmware) return;
+    const effective = getEffectiveConfig();
     const { digital, knobs } = activeMappingInputs();
 
     renderHeaderAndPresets();
@@ -1552,6 +1584,10 @@ export function initConfigurator({
   });
 
   async function setDeviceContext(deviceModel, releaseEntry) {
+    if (deviceModel === "serial") {
+      render();
+      return;
+    }
     refreshBuiltinSelect(deviceModel);
     if (draft.device !== deviceModel) {
       if (!draftDirty) {
@@ -1575,7 +1611,7 @@ export function initConfigurator({
     render();
   }
 
-  refreshBuiltinSelect(initialDevice);
+  refreshBuiltinSelect(initialDraftDevice);
   refreshSavedSelect();
   render();
 
