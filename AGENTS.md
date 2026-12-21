@@ -7,6 +7,7 @@ Zero-build static web application (HTML, CSS, native ES modules) for configuring
 - Keep the runtime zero-build and dependency-free (`index.html`, `styles/`, `src/`). Any static file server or GitHub Pages deployment must serve the repository root directly.
 - Keep pure logic modules (`src/model.js`, `src/cli_protocol.js`, `src/presets_builtin.js`, `src/sim/morse.js`, `src/sim/virtual_device.js`) DOM-free so they run cleanly under `node --test`.
 - Keep all serial commands, ranges, defaults, and menu labels aligned with the HaliKey Pro User's Guide and real hardware output once verified.
+- Record notable user-facing changes in `CHANGELOG.md` under ISO date headings (`## YYYY-MM-DD`, newest first) rather than SemVer versions, since the site deploys continuously from `main`.
 
 ## Commands
 
