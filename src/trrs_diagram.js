@@ -1,0 +1,83 @@
+/**
+ * Dynamic 3.5mm TRRS & CTIA Headset Splitter wiring diagram.
+ * Updates live from the user's Paddles and PTT input mappings.
+ */
+
+import { formatActionLabel } from "./model.js";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function el(doc, tag, attrs = {}, text = "") {
+  const node = doc.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  if (text) node.textContent = text;
+  return node;
+}
+
+function drawSocketDiagram(doc, title, mappings, prefix) {
+  const tip = mappings[`${prefix}-tip`] || "none";
+  const ring = mappings[`${prefix}-ring`] || "none";
+  const sleeve = mappings[`${prefix}-sleeve`] || "none";
+  const usesSplitter = sleeve !== "none";
+
+  const svg = el(doc, "svg", { viewBox: "0 0 388 156", class: "hk-svg", role: "img", "aria-label": `${title} TRRS pinout` });
+  svg.append(el(doc, "rect", { x: 1, y: 1, width: 386, height: 154, rx: 8, fill: "#0c1324", stroke: "#283a5e" }));
+  svg.append(el(doc, "text", { x: 14, y: 22, fill: "#e2eeff", "font-size": 12, "font-family": "var(--font-sans)", "font-weight": 800 }, title));
+
+  const plugBadge = usesSplitter ? "Use TRRS / CTIA Splitter" : (ring !== "none" ? "TRS or TRRS OK" : "TS, TRS, or TRRS OK");
+  svg.append(el(doc, "rect", { x: 220, y: 8, width: 156, height: 20, rx: 10, fill: usesSplitter ? "#3d2a09" : "#0e2d20", stroke: usesSplitter ? "#f59e0b" : "#00ad64" }));
+  svg.append(el(doc, "text", { x: 298, y: 21.5, fill: usesSplitter ? "#fde68a" : "#86efac", "font-size": 9.5, "font-family": "var(--font-mono)", "font-weight": 700, "text-anchor": "middle" }, plugBadge));
+
+  // Draw 3.5mm TRRS plug silhouette horizontally on left
+  // Tip
+  svg.append(el(doc, "polygon", { points: "16,80 28,70 40,70 40,90 28,90", fill: tip !== "none" ? "#38bdf8" : "#475569" }));
+  // Insulator 1
+  svg.append(el(doc, "rect", { x: 40, y: 70, width: 4, height: 20, fill: "#05070d" }));
+  // Ring 1
+  svg.append(el(doc, "rect", { x: 44, y: 70, width: 22, height: 20, fill: ring !== "none" ? "#f472b6" : "#475569" }));
+  // Insulator 2
+  svg.append(el(doc, "rect", { x: 66, y: 70, width: 4, height: 20, fill: "#05070d" }));
+  // Ring 2 (Common Ground)
+  svg.append(el(doc, "rect", { x: 70, y: 70, width: 22, height: 20, fill: "#94a3b8" }));
+  // Insulator 3
+  svg.append(el(doc, "rect", { x: 92, y: 70, width: 4, height: 20, fill: "#05070d" }));
+  // Sleeve
+  svg.append(el(doc, "rect", { x: 96, y: 70, width: 26, height: 20, fill: sleeve !== "none" ? "#34d399" : "#475569" }));
+  // Barrel
+  svg.append(el(doc, "rect", { x: 122, y: 64, width: 28, height: 32, rx: 4, fill: "#1e293b", stroke: "#64748b" }));
+  svg.append(el(doc, "text", { x: 136, y: 83, fill: "#cbd5e1", "font-size": 8.5, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "TRRS"));
+
+  // Contact letters
+  for (const [x, l] of [[29, "T"], [55, "R1"], [81, "R2"], [109, "S"]]) {
+    svg.append(el(doc, "text", { x, y: 83.5, fill: "#05080f", "font-size": 9, "font-family": "var(--font-mono)", "font-weight": 800, "text-anchor": "middle" }, l));
+  }
+
+  // Callout rows on the right
+  const rows = [
+    { y: 46, color: "#38bdf8", pin: "Tip", splitter: "Headphones Tip", text: formatActionLabel(`${prefix}-tip`, tip), active: tip !== "none" },
+    { y: 73, color: "#f472b6", pin: "Ring 1", splitter: "Headphones Ring", text: formatActionLabel(`${prefix}-ring`, ring), active: ring !== "none" },
+    { y: 100, color: "#94a3b8", pin: "Ring 2", splitter: "Common Ground", text: "Common Ground (all 3)", active: true },
+    { y: 127, color: "#34d399", pin: "Sleeve", splitter: "Microphone Tip", text: formatActionLabel(`${prefix}-sleeve`, sleeve), active: sleeve !== "none" },
+  ];
+
+  for (const r of rows) {
+    svg.append(el(doc, "circle", { cx: 168, cy: r.y - 3, r: 4, fill: r.active ? r.color : "#334155" }));
+    svg.append(el(doc, "text", { x: 178, y: r.y, fill: r.active ? "#f1f5f9" : "#64748b", "font-size": 10.5, "font-family": "var(--font-mono)", "font-weight": 700 }, `${r.pin}: ${r.text}`));
+    svg.append(el(doc, "text", { x: 178, y: r.y + 11.5, fill: "#7d93b3", "font-size": 8.5, "font-family": "var(--font-sans)" }, `CTIA splitter → ${r.splitter}`));
+  }
+
+  return svg;
+}
+
+export function renderTrrsDiagrams(container, effectiveMappings) {
+  const doc = container.ownerDocument;
+  container.textContent = "";
+  const wrap = doc.createElement("div");
+  wrap.style.display = "grid";
+  wrap.style.gap = "10px";
+  wrap.append(
+    drawSocketDiagram(doc, "Paddles Socket (Front)", effectiveMappings, "paddle"),
+    drawSocketDiagram(doc, "PTT Socket (Back)", effectiveMappings, "ptt"),
+  );
+  container.append(wrap);
+}

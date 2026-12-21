@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://electronics.halibut.com/schemas/halikey-pro-preset-v1.json",
+  "title": "HaliKey Pro Preset v1",
+  "description": "Portable partial or full configuration preset for the Halibut Electronics HaliKey Pro.",
+  "type": "object",
+  "required": ["schema", "name"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "halikey-pro-preset-v1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "settings": {
+      "type": "object",
+      "description": "Omitted keys are left unchanged when applying to a device.",
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["a", "b", "sw", "straight"] },
+        "wpm": { "type": "integer", "minimum": 5, "maximum": 60 },
+        "wordWpm": { "type": ["integer", "null"], "minimum": 5, "maximum": 60 },
+        "wpmmin": { "type": "integer", "minimum": 5, "maximum": 59 },
+        "wpmmax": { "type": "integer", "minimum": 6, "maximum": 60 },
+        "weights": {
+          "type": "object",
+          "required": ["dah", "charSpace", "wordSpace"],
+          "additionalProperties": false,
+          "properties": {
+            "dah": { "type": "number", "minimum": 1, "maximum": 10 },
+            "charSpace": { "type": "number", "minimum": 1, "maximum": 20 },
+            "wordSpace": { "type": "number", "minimum": 1, "maximum": 30 }
+          }
+        },
+        "swap": { "type": "boolean" },
+        "amemory": { "type": "boolean" },
+        "interrupt": { "type": "boolean" },
+        "swmsg": { "type": "boolean" },
+        "tone": { "type": "integer", "minimum": 10, "maximum": 4000 },
+        "sidetone": { "type": "boolean" },
+        "ramp": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "volmode": { "enum": ["usb", "all"] },
+        "pttkey": { "type": "boolean" },
+        "pttlead": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "ptthang": { "type": "integer", "minimum": 0, "maximum": 5000 },
+        "breakin": { "type": "boolean" },
+        "led": { "type": "boolean" },
+        "ledbrightness": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "menutimeout": { "type": "integer", "minimum": 0, "maximum": 3600 },
+        "debounce": {
+          "oneOf": [
+            { "const": "auto" },
+            { "type": "integer", "minimum": 0, "maximum": 50 }
+          ]
+        },
+        "timing": { "type": "boolean" }
+      }
+    },
+    "mappings": {
+      "type": "object",
+      "description": "Digital input and rotary knob remappings. Omitted inputs are left unchanged.",
+      "additionalProperties": false,
+      "properties": {
+        "button-1": { "enum": ["left-paddle", "right-paddle", "straight-key", "ptt", "msg1", "msg2", "msg3", "msg4", "none"] },
+        "button-2": { "enum": ["left-paddle", "right-paddle", "straight-key", "ptt", "msg1", "msg2", "msg3", "msg4", "none"] },
+        "button-3": { "enum": ["left-paddle", "right-paddle", "straight-key", "ptt", "msg1", "msg2", "msg3", "msg4", "none"] },
+        "button-4": { "enum": ["left-paddle", "right-paddle", "straight-key", "ptt", "msg1", "msg2", "msg3", "msg4", "none"] },
+        "paddle-tip": { "enum": ["left-paddle", "right-paddle", "straight-key", "ptt", "msg1", "msg2", "msg3", "msg4", "none"] },
+        "paddle-ring": { "enum": ["left-paddle", "right-paddle", "straight-key", "ptt", "msg1", "msg2", "msg3", "msg4", "none"] },
+        "paddle-sleeve": { "enum": ["left-paddle", "right-paddle", "straight-key", "ptt", "msg1", "msg2", "msg3", "msg4", "none"] },
+        "ptt-tip": { "enum": ["left-paddle", "right-paddle", "straight-key", "ptt", "msg1", "msg2", "msg3", "msg4", "none"] },
+        "ptt-ring": { "enum": ["left-paddle", "right-paddle", "straight-key", "ptt", "msg1", "msg2", "msg3", "msg4", "none"] },
+        "ptt-sleeve": { "enum": ["left-paddle", "right-paddle", "straight-key", "ptt", "msg1", "msg2", "msg3", "msg4", "none"] },
+        "ohis-ptt": { "enum": ["left-paddle", "right-paddle", "straight-key", "ptt", "msg1", "msg2", "msg3", "msg4", "none"] },
+        "usb-knob": { "enum": ["usb-volume", "morse-volume", "speed", "none"] },
+        "morse-knob": { "enum": ["usb-volume", "morse-volume", "speed", "none"] },
+        "speed-knob": { "enum": ["usb-volume", "morse-volume", "speed", "none"] }
+      }
+    },
+    "messages": {
+      "type": "object",
+      "description": "Programmed CW message slots 1-4. Empty string clears a slot; omitted keys leave the slot unchanged.",
+      "additionalProperties": false,
+      "properties": {
+        "1": { "type": "string", "maxLength": 256 },
+        "2": { "type": "string", "maxLength": 256 },
+        "3": { "type": "string", "maxLength": 256 },
+        "4": { "type": "string", "maxLength": 256 }
+      }
+    }
+  }
+}

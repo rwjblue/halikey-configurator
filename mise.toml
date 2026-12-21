@@ -1,0 +1,14 @@
+[tools]
+node = "26"
+
+[tasks.test]
+description = "Run unit tests with Node's built-in test runner"
+run = "node --test tests/*.test.mjs"
+
+[tasks.serve]
+description = "Serve the static site locally on http://127.0.0.1:4173"
+run = "python3 -m http.server 4173 --bind 127.0.0.1"
+
+[tasks.check]
+description = "Run syntax checks and unit tests"
+run = "node --test tests/*.test.mjs"
