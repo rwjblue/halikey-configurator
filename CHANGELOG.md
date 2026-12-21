@@ -6,9 +6,13 @@ This site deploys continuously from `main` without versioned releases. Notable u
 
 ### Added
 
-- Offline-first HaliKey Pro configurator with Halibut Electronics styling (Sun / Monitor / Moon theme switcher), interactive top/front/back v3.0 enclosure diagram, and dynamic 3.5mm TRRS / CTIA headset splitter wiring guide.
-- Portable JSON preset workflow (`halikey-pro-preset-v1`) with partial include/leave-alone support, 6 built-in starter presets, local browser storage, and native `/dump` command script import/export.
-- WebSerial device transport (`VID 0x2E8A`, `PID 0x10CD`) with `/show` + `/dump` read-back, diff review, selective write with error detection that stops before `/save`, graceful `/reboot` and `/wipe` disconnect handling, one-click `Copy bench transcript`, live serial console, and an in-browser Virtual HaliKey Pro transport.
-- Interactive HaliKey Pro hardware simulator with simulated OLED display and `Hold 1+4` configuration menu, RGB Status (`Tx`) and Message LEDs, Iambic A/B/Straight/Software keyer, WebAudio sidetone and RX mixer, keyboard/pointer/WebMIDI paddle inputs, boot-time TRS/TS plug short lab, and live MoMIDI event monitor.
-- Unofficial community prototype badge, notice banner, and `window.HALIKEY_CONFIG_BRANDING` override hook for official adoption, plus Open Graph / Twitter preview card (`assets/og-card.png`) and SVG favicon.
-- Hardware bring-up guide ([docs/HARDWARE_INTEGRATION.md](docs/HARDWARE_INTEGRATION.md)) and Halibut Electronics site integration guide ([docs/SITE_INTEGRATION.md](docs/SITE_INTEGRATION.md)), plus zero-dependency Node unit tests (`node --test`), local dev server (`scripts/serve.mjs`), and GitHub Actions CI + Pages deployment.
+- **Multi-device support (HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI):**
+  - Top model & firmware release bar to switch between **HaliKey Pro**, **HaliKey MIDI+**, and **HaliKey MIDI** offline, or auto-detect hardware model and firmware version over USB WebSerial (`VID 0x2E8A`, `PID 0x10CD` Pro and `PID 0x10CC` MIDI/MIDI+).
+  - Distinct interactive SVG hardware visuals for HaliKey MIDI+ and HaliKey MIDI (compact black dongle with sky-blue silkscreen, USB-C, 3.5 mm TRRS/TRS socket, and live RGB Status LED) alongside the 3-view HaliKey Pro v3.0 enclosure.
+  - Adaptive configurator sections, wiring guides (TRRS + CTIA splitter for MIDI+, 3.5 mm TRS + live `/ptttip` status for original MIDI), device-scoped `/dump` diffs, `/ptttip` support, MIDI-specific labels & defaults (`ledbrightness` 100% on MIDI/MIDI+), and starter presets for all three devices (`halikey-preset-v1` schema, backward-compatible with `halikey-pro-preset-v1`).
+  - Adaptive interactive simulator for HaliKey MIDI+ and HaliKey MIDI with `/sendmsg 1–4` triggers, TRS boot-short testing (MIDI+), `/ptttip` dual-note simulation (MIDI), and optional simulated software CW sidetone.
+- **Versioned firmware release artifacts (`ReleaseRegistry`):**
+  - Loads `releases/index.json` and per-version `releases/<version>/schema.json` from the Halibut Electronics release tree based on the connected device's firmware version, with clean offline/bundled fallback and update-available notices.
+  - Detects pre-rewrite legacy HaliKey MIDI firmware (`Built: ... Hash: ...`), displays read-only legacy flags, and links to the unified HaliKey Firmware Flasher.
+  - Formal release schema ([schemas/release-schema-v1.json](schemas/release-schema-v1.json)) and build-artifact specification ([docs/RELEASE_ARTIFACTS.md](docs/RELEASE_ARTIFACTS.md)) covering `index.json`, `schema.json`, and optional future Emscripten WASM simulation.
+- Initial HaliKey Pro configurator & simulator release: Halibut Electronics styling (Sun / Monitor / Moon theme switcher), WebSerial transport with diff review and bench transcript export, `Unofficial · N1RWJ` branding override hook, Open Graph preview card (`assets/og-card.png`), zero-dependency Node test suite, `mise` tasks, and GitHub Actions CI + Pages deployment.

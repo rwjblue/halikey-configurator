@@ -1,39 +1,29 @@
 /**
- * Behavioral Virtual HaliKey Pro v3.0 firmware engine.
- *
- * Implements:
- * - Complete Serial CLI (/help, /show, /dump, /save, /wipe, /reboot, /id,
- *   all settings, /map, /msg, /sendmsg, /playmsg)
- * - Auto-save 15s after last change + purple Status LED pulse
- * - OLED display states (5s boot ID, 60s disabled inputs, idle, scrolling msg,
- *   and the 4-category Hold 1+4 configuration menu)
- * - Iambic B, Iambic A (with amemory), Straight Key, and Software Keyer
- * - Automatic PTT lead/hang/break-in + physical PTT
- * - Boot-time TRS/TS Ring/Sleeve short detection vs. hot-plug hazard
- * - Speed knob takeover & Farnsworth ratio preservation
- * - USB / Morse knob volume mixing (usb vs all)
- * - MoMIDI v0.1 event generation (Notes 20, 21, 30, 31 + timing deltas)
+ * Behavioral Virtual HaliKey firmware engine supporting:
+ * - HaliKey Pro (RP2350, v3.0 — hardware iambic keyer, OLED, 4 buttons, 3 knobs, 11 inputs, audio mixer)
+ * - HaliKey MIDI+ (RP2040, v2.2 — 3 TRRS inputs, 4 stored CW messages, single RGB LED, TRS boot-short check)
+ * - HaliKey MIDI (RP2040, v2.1 — 2 TRS inputs, /ptttip on/off, 4 stored CW messages, single RGB LED)
+ * - Legacy pre-rewrite HaliKey MIDI firmware simulation ("legacy-midi") for testing versioned detection
  *
  * Pure DOM-free module (runnable in Node tests and browser).
  */
 
 import {
-  ALL_MAPPING_INPUTS,
+  DEFAULT_FIRMWARE_VERSION,
   DIGITAL_INPUT_IDS,
   KEYER_MODES,
   KNOB_INPUT_IDS,
   MESSAGE_SLOTS,
-  SETTING_MAP,
   cloneConfig,
   createDefaultMappings,
   createFactoryConfig,
+  getDeviceMappingInputs,
+  getDeviceProfile,
+  getDeviceSettingDefs,
   validateMapping,
   validateSettingValue,
 } from "../model.js";
-import {
-  parseBoolToken,
-  serializeDumpScript,
-} from "../cli_protocol.js";
+import { parseBoolToken, serializeDumpScript } from "../cli_protocol.js";
 import { buildMessageTimeline, computeMorseTiming } from "./morse.js";
 
 export const MENU_TREE = Object.freeze([
@@ -89,52 +79,52 @@ const DISABLED_BANNER_MS = 60000;
 const MENU_HOLD_MS = 1000;
 
 export class VirtualHaliKeyPro {
-  constructor({ now = 0, deviceId = "7K3Q", config = null } = {}) {
-    this.firmwareVersion = "2026-12-17.0";
-    this.hardwareVersion = "v3.0 (Virtual)";
+  constructor({
+    now = 0,
+    deviceId = "7K3Q",
+    deviceModel = "pro",
+    firmwareVersion = DEFAULT_FIRMWARE_VERSION,
+    config = null,
+  } = {}) {
+    this.deviceModel = getDeviceProfile(deviceModel).id;
+    this.firmwareVersion = firmwareVersion;
     this.buildHash = "sim30f1";
     this.deviceId = deviceId;
     this.pendingDeviceId = deviceId;
 
-    this.savedConfig = config ? cloneConfig(config) : createFactoryConfig();
+    this.savedConfig = config ? cloneConfig(config) : createFactoryConfig(this.deviceModel);
+    this.savedConfig.device = this.deviceModel;
     this.config = cloneConfig(this.savedConfig);
 
-    // Physical plugs: "trrs" | "trs" | "ts" | "unplugged"
     this.plugs = { paddles: "trs", ptt: "ts" };
-    // Active raw contact closures driven by UI/keyboard/MIDI (excluding plug shorts)
     this.pressedInputs = Object.fromEntries(DIGITAL_INPUT_IDS.map((id) => [id, false]));
     this.disabledInputs = new Set();
 
-    // Knobs (0.0 to 1.0)
     this.knobs = {
       "usb-knob": 0.72,
       "morse-knob": 0.55,
-      "speed-knob": 0.4, // 20 WPM at default 10..35
+      "speed-knob": 0.4,
     };
-    this.knobControlsSpeed = false; // Speed knob takes over only when moved (Sec 4.1)
+    this.knobControlsSpeed = false;
 
-    // Lifecycle & timers
     this.now = now;
     this.bootTime = now;
     this.dirty = false;
     this.lastChangeTime = null;
     this.purpleUntil = 0;
 
-    // Keyer state machine
     this.keyer = {
-      phase: "idle", // "idle" | "element" | "space"
-      element: null, // "dit" | "dah"
+      phase: "idle",
+      element: null,
       phaseEnd: 0,
-      latched: null, // "dit" | "dah" | null
+      latched: null,
       squeezeSeen: false,
       keyDown: false,
     };
 
-    // Message playback state
-    this.playback = null; // { slot, text, localOnly, timeline, index, segEnd, charIndex }
-    this.msgLedFlash = { "1": null, "2": null, "3": null, "4": null }; // { color, until }
+    this.playback = null;
+    this.msgLedFlash = { "1": null, "2": null, "3": null, "4": null };
 
-    // PTT & Output state
     this.autoPttUntil = 0;
     this.pttAsserted = false;
     this.pttAssertedAt = 0;
@@ -144,10 +134,9 @@ export class VirtualHaliKeyPro {
     this.midiLog = [];
     this.consoleLog = [];
 
-    // Menu state
     this.menu = {
       open: false,
-      level: 0, // 0=category, 1=item, 2=editing value
+      level: 0,
       catIndex: 0,
       itemIndex: 0,
       lastActivity: now,
@@ -157,6 +146,35 @@ export class VirtualHaliKeyPro {
 
     this._listeners = new Set();
     this.boot(now);
+  }
+
+  get profile() {
+    return getDeviceProfile(this.deviceModel);
+  }
+
+  get hardwareVersion() {
+    return `${this.profile.hardwareVersion} (Virtual)`;
+  }
+
+  setDeviceModel(deviceModel, { now = this.now, firmwareVersion = null, config = null } = {}) {
+    const nextModel = getDeviceProfile(deviceModel).id;
+    this.deviceModel = nextModel;
+    if (firmwareVersion) this.firmwareVersion = firmwareVersion;
+    else if (nextModel !== "midi" && this.firmwareVersion === "legacy-midi") {
+      this.firmwareVersion = DEFAULT_FIRMWARE_VERSION;
+    }
+    this.savedConfig = config ? cloneConfig(config) : createFactoryConfig(nextModel);
+    this.savedConfig.device = nextModel;
+    this.pressedInputs = Object.fromEntries(DIGITAL_INPUT_IDS.map((id) => [id, false]));
+    this.midiLog = [];
+    this.boot(now);
+    this._emit("model");
+  }
+
+  setFirmwareVersion(version, now = this.now) {
+    this.firmwareVersion = version || DEFAULT_FIRMWARE_VERSION;
+    this.boot(now);
+    this._emit("model");
   }
 
   subscribe(fn) {
@@ -188,19 +206,23 @@ export class VirtualHaliKeyPro {
     this.hold14Start = null;
     this.hold14Triggered = false;
 
-    // Boot-time TRS/TS short detection (Section 3.7)
+    // Boot-time TRS/TS short detection (Pro & MIDI+ only — original MIDI has no Sleeve input)
     this.disabledInputs.clear();
-    const shortedAtBoot = this._plugShortedInputs();
-    for (const inp of shortedAtBoot) {
-      if (inp.endsWith("-ring") || inp.endsWith("-sleeve")) {
-        this.disabledInputs.add(inp);
-        const mapped = this.config.mappings[inp];
-        if (mapped && mapped !== "none") {
-          let msg = `Boot check: disabled shorted input ${inp} (mapped to ${mapped}).`;
-          if (inp === "paddle-sleeve" && mapped === "ptt") {
-            msg += " This is expected if you are only using paddles on the Paddles port.";
+    if (this.profile.hasTrrsSleeve) {
+      const shortedAtBoot = this._plugShortedInputs();
+      const allowed = new Set(this.profile.digitalInputs);
+      for (const inp of shortedAtBoot) {
+        if (!allowed.has(inp)) continue;
+        if (inp.endsWith("-ring") || inp.endsWith("-sleeve")) {
+          this.disabledInputs.add(inp);
+          const mapped = this.config.mappings[inp];
+          if (mapped && mapped !== "none") {
+            let msg = `Boot check: disabled shorted input ${inp} (mapped to ${mapped}).`;
+            if (inp === "paddle-sleeve" && mapped === "ptt") {
+              msg += " This is expected if you are only using paddles on the Paddles port.";
+            }
+            this._logConsole(msg);
           }
-          this._logConsole(msg);
         }
       }
     }
@@ -211,15 +233,19 @@ export class VirtualHaliKeyPro {
 
   _plugShortedInputs() {
     const shorted = new Set();
-    if (this.plugs.paddles === "trs") shorted.add("paddle-sleeve");
-    if (this.plugs.paddles === "ts") {
-      shorted.add("paddle-ring");
-      shorted.add("paddle-sleeve");
+    if (this.profile.hasTrrsSleeve) {
+      if (this.plugs.paddles === "trs") shorted.add("paddle-sleeve");
+      if (this.plugs.paddles === "ts") {
+        shorted.add("paddle-ring");
+        shorted.add("paddle-sleeve");
+      }
     }
-    if (this.plugs.ptt === "trs") shorted.add("ptt-sleeve");
-    if (this.plugs.ptt === "ts") {
-      shorted.add("ptt-ring");
-      shorted.add("ptt-sleeve");
+    if (this.profile.hasPttSocket) {
+      if (this.plugs.ptt === "trs") shorted.add("ptt-sleeve");
+      if (this.plugs.ptt === "ts") {
+        shorted.add("ptt-ring");
+        shorted.add("ptt-sleeve");
+      }
     }
     return shorted;
   }
@@ -233,7 +259,7 @@ export class VirtualHaliKeyPro {
   }
 
   setInput(inputId, active, now = this.now) {
-    if (!DIGITAL_INPUT_IDS.includes(inputId)) return;
+    if (!this.profile.digitalInputs.includes(inputId)) return;
     const prev = this.pressedInputs[inputId];
     this.pressedInputs[inputId] = Boolean(active);
     if (prev !== this.pressedInputs[inputId]) {
@@ -242,10 +268,8 @@ export class VirtualHaliKeyPro {
     this.step(now);
   }
 
-  /**
-   * Convenience for simulating holding Msg 1 + Msg 4 to toggle the OLED menu.
-   */
   toggleMenu(now = this.now) {
+    if (!this.profile.hasOled) return;
     this.now = now;
     if (this.menu.open) {
       this.menu.open = false;
@@ -260,7 +284,7 @@ export class VirtualHaliKeyPro {
   }
 
   setKnob(knobId, normalizedValue, now = this.now) {
-    if (!KNOB_INPUT_IDS.includes(knobId)) return;
+    if (!this.profile.hasKnobs || !KNOB_INPUT_IDS.includes(knobId)) return;
     this.now = now;
     const clamped = Math.max(0, Math.min(1, Number(normalizedValue)));
     const changed = Math.abs(this.knobs[knobId] - clamped) > 0.0005;
@@ -274,7 +298,6 @@ export class VirtualHaliKeyPro {
       const max = this.config.settings.wpmmax;
       const newWpm = Math.round(min + clamped * (max - min));
       if (newWpm !== this.config.settings.wpm) {
-        // Preserve Farnsworth ratio if active (Section 5.2).
         const oldChar = this.config.settings.wpm;
         const oldWord = this.config.settings.wordWpm;
         this.config.settings.wpm = newWpm;
@@ -289,6 +312,9 @@ export class VirtualHaliKeyPro {
   }
 
   getAudioMixGains() {
+    if (!this.profile.hasAudio) {
+      return { rxGain: 0, sidetoneGain: 0.45 };
+    }
     let usbVal = 0.72;
     let morseVal = 0.55;
     for (const k of KNOB_INPUT_IDS) {
@@ -296,15 +322,9 @@ export class VirtualHaliKeyPro {
       if (this.config.mappings[k] === "morse-volume") morseVal = this.knobs[k];
     }
     if (this.config.settings.volmode === "all") {
-      return {
-        rxGain: usbVal,
-        sidetoneGain: usbVal * morseVal,
-      };
+      return { rxGain: usbVal, sidetoneGain: usbVal * morseVal };
     }
-    return {
-      rxGain: usbVal,
-      sidetoneGain: morseVal,
-    };
+    return { rxGain: usbVal, sidetoneGain: morseVal };
   }
 
   _markDirty(now = this.now) {
@@ -322,6 +342,7 @@ export class VirtualHaliKeyPro {
   }
 
   _effectiveInputActive(inputId) {
+    if (!this.profile.digitalInputs.includes(inputId)) return false;
     if (this.disabledInputs.has(inputId)) return false;
     const shorted = this._plugShortedInputs();
     return Boolean(this.pressedInputs[inputId] || shorted.has(inputId));
@@ -338,13 +359,16 @@ export class VirtualHaliKeyPro {
       msg3: false,
       msg4: false,
     };
-    for (const inp of DIGITAL_INPUT_IDS) {
-      // When menu is open, Msg 1-4 buttons drive the menu rather than triggering messages.
-      if (this.menu.open && inp.startsWith("button-")) continue;
+    for (const inp of this.profile.digitalInputs) {
+      if (this.profile.hasOled && this.menu.open && inp.startsWith("button-")) continue;
       if (!this._effectiveInputActive(inp)) continue;
       const act = this.config.mappings[inp];
       if (act && act !== "none" && Object.prototype.hasOwnProperty.call(actions, act)) {
         actions[act] = true;
+      }
+      // Original HaliKey MIDI: /ptttip on asserts PTT whenever Tip is pressed!
+      if (this.deviceModel === "midi" && inp === "paddle-tip" && this.config.settings.ptttip) {
+        actions.ptt = true;
       }
     }
     return actions;
@@ -353,8 +377,7 @@ export class VirtualHaliKeyPro {
   _onInputEdge(inputId, active, now) {
     this.now = now;
 
-    // Check Hold Msg 1 + Msg 4 for menu entry/exit
-    if (inputId === "button-1" || inputId === "button-4") {
+    if (this.profile.hasOled && (inputId === "button-1" || inputId === "button-4")) {
       if (this.pressedInputs["button-1"] && this.pressedInputs["button-4"]) {
         this.hold14Start = now;
         this.hold14Triggered = false;
@@ -368,8 +391,7 @@ export class VirtualHaliKeyPro {
       }
     }
 
-    // Menu navigation when open
-    if (this.menu.open && active && inputId.startsWith("button-")) {
+    if (this.profile.hasOled && this.menu.open && active && inputId.startsWith("button-")) {
       this._handleMenuButton(inputId, now);
       return;
     }
@@ -453,6 +475,8 @@ export class VirtualHaliKeyPro {
 
   startMessage(slot, { localOnly = false, now = this.now } = {}) {
     this.now = now;
+    if (this.firmwareVersion === "legacy-midi") return false;
+    if (localOnly && !this.profile.hasPlayMsg) return false;
     const key = String(slot);
     if (!MESSAGE_SLOTS.includes(key)) return false;
     const text = (this.config.messages[key] || "").trim();
@@ -461,7 +485,7 @@ export class VirtualHaliKeyPro {
       this._emit("msg");
       return false;
     }
-    if (!localOnly && this.config.settings.mode === "sw" && !this.config.settings.swmsg) {
+    if (!localOnly && this.profile.hasHardwareKeyer && this.config.settings.mode === "sw" && !this.config.settings.swmsg) {
       return false;
     }
     const timeline = buildMessageTimeline(text, this.config.settings);
@@ -487,31 +511,25 @@ export class VirtualHaliKeyPro {
     this._emit("msg");
   }
 
-  /**
-   * Advance the virtual device clock by setting current timestamp (ms).
-   */
   step(now) {
     this.now = now;
 
-    // 1. Check 1s hold on Msg 1 + Msg 4
-    if (this.hold14Start !== null && !this.hold14Triggered && now - this.hold14Start >= MENU_HOLD_MS) {
-      this.hold14Triggered = true;
-      this.toggleMenu(now);
+    if (this.profile.hasOled) {
+      if (this.hold14Start !== null && !this.hold14Triggered && now - this.hold14Start >= MENU_HOLD_MS) {
+        this.hold14Triggered = true;
+        this.toggleMenu(now);
+      }
+      const timeoutSec = this.config.settings.menutimeout;
+      if (this.menu.open && timeoutSec > 0 && now - this.menu.lastActivity >= timeoutSec * 1000) {
+        this.menu.open = false;
+        this._emit("menu");
+      }
     }
 
-    // 2. Check menu inactivity timeout
-    const timeoutSec = this.config.settings.menutimeout;
-    if (this.menu.open && timeoutSec > 0 && now - this.menu.lastActivity >= timeoutSec * 1000) {
-      this.menu.open = false;
-      this._emit("menu");
-    }
-
-    // 3. Check 15-second auto-save
     if (this.dirty && this.lastChangeTime !== null && now - this.lastChangeTime >= AUTO_SAVE_DELAY_MS) {
       this.saveNow(now);
     }
 
-    // 4. Advance message playback if active
     let msgKeyDown = false;
     if (this.playback) {
       while (this.playback && now >= this.playback.segEnd) {
@@ -532,12 +550,11 @@ export class VirtualHaliKeyPro {
       }
     }
 
-    // 5. Advance iambic keyer state machine
     const actions = this._resolveActions();
     const ditPressed = this.config.settings.swap ? actions["right-paddle"] : actions["left-paddle"];
     const dahPressed = this.config.settings.swap ? actions["left-paddle"] : actions["right-paddle"];
     const straightPressed = actions["straight-key"];
-    const mode = this.config.settings.mode;
+    const mode = this.profile.hasHardwareKeyer ? this.config.settings.mode : "sw";
     const timing = computeMorseTiming(this.config.settings);
 
     if (mode === "a" || mode === "b") {
@@ -546,9 +563,7 @@ export class VirtualHaliKeyPro {
         if (ditPressed && dahPressed) k.squeezeSeen = true;
         const opp = k.element === "dit" ? "dah" : "dit";
         const oppDown = opp === "dit" ? ditPressed : dahPressed;
-        if (oppDown && (mode === "b" || this.config.settings.amemory)) {
-          k.latched = opp;
-        }
+        if (oppDown && (mode === "b" || this.config.settings.amemory)) k.latched = opp;
         if (now >= k.phaseEnd) {
           k.phase = "space";
           k.phaseEnd = now + timing.intraMs;
@@ -559,22 +574,14 @@ export class VirtualHaliKeyPro {
         if (ditPressed && dahPressed) k.squeezeSeen = true;
         const opp = k.element === "dit" ? "dah" : "dit";
         const oppDown = opp === "dit" ? ditPressed : dahPressed;
-        if (oppDown && (mode === "b" || this.config.settings.amemory)) {
-          k.latched = opp;
-        }
+        if (oppDown && (mode === "b" || this.config.settings.amemory)) k.latched = opp;
         if (now >= k.phaseEnd) {
           let nextEl = null;
-          if (k.latched) {
-            nextEl = k.latched;
-          } else if (mode === "b" && k.squeezeSeen) {
-            nextEl = k.element === "dit" ? "dah" : "dit";
-          } else if (ditPressed && dahPressed) {
-            nextEl = k.element === "dit" ? "dah" : "dit";
-          } else if (ditPressed) {
-            nextEl = "dit";
-          } else if (dahPressed) {
-            nextEl = "dah";
-          }
+          if (k.latched) nextEl = k.latched;
+          else if (mode === "b" && k.squeezeSeen) nextEl = k.element === "dit" ? "dah" : "dit";
+          else if (ditPressed && dahPressed) nextEl = k.element === "dit" ? "dah" : "dit";
+          else if (ditPressed) nextEl = "dit";
+          else if (dahPressed) nextEl = "dah";
 
           if (nextEl) {
             k.phase = "element";
@@ -617,13 +624,12 @@ export class VirtualHaliKeyPro {
     const dahPressed = ctx?.dahPressed ?? (this.config.settings.swap ? actions["left-paddle"] : actions["right-paddle"]);
     const straightPressed = ctx?.straightPressed ?? actions["straight-key"];
     const msgKeyDown = ctx?.msgKeyDown ?? false;
-    const mode = this.config.settings.mode;
+    const mode = this.profile.hasHardwareKeyer ? this.config.settings.mode : "sw";
     const s = this.config.settings;
 
     const msgLocalOnly = Boolean(this.playback?.localOnly);
     const msgTransmitting = Boolean(this.playback && !msgLocalOnly);
 
-    // Local hardware key-down (transmitted as Note 30)
     let txStraight = false;
     let localSidetone = false;
 
@@ -632,29 +638,30 @@ export class VirtualHaliKeyPro {
       txStraight = Boolean(liveKey || (msgTransmitting && msgKeyDown));
       localSidetone = Boolean(s.sidetone && (liveKey || (this.playback && msgKeyDown)));
     } else if (mode === "straight") {
-      // In Straight Key mode, Tip (left-paddle) or straight-key acts as straight key.
       const liveKey = straightPressed || actions["left-paddle"];
       txStraight = Boolean(liveKey || (msgTransmitting && msgKeyDown));
       localSidetone = Boolean(s.sidetone && (liveKey || (this.playback && msgKeyDown)));
-    } else if (mode === "sw") {
-      // Software Keyer: paddles go out as Notes 20/21; messages go out as Note 30 if swmsg on.
+    } else {
+      // Software Keyer (Pro in sw mode, or HaliKey MIDI / MIDI+)
       txStraight = Boolean(straightPressed || (msgTransmitting && msgKeyDown));
-      // Section 7.2: /playmsg generates sidetone even in Software Keyer mode!
       localSidetone = Boolean(msgLocalOnly && msgKeyDown);
     }
 
-    // Automatic PTT & Break-In (Section 5.4)
+    // Automatic PTT & Break-In (Pro: all hardware keying + msgs; MIDI/MIDI+: messages!)
     let autoPttWanted = false;
-    if (s.pttkey && mode !== "sw") {
+    const autoPttAllowed = s.pttkey && (mode !== "sw" || msgTransmitting);
+    if (autoPttAllowed) {
       if (txStraight) {
-        this.autoPttUntil = now + s.ptthang;
+        this.autoPttUntil = now + (s.ptthang ?? 250);
       }
       if (msgTransmitting && !s.breakin) {
         autoPttWanted = true;
-        this.autoPttUntil = Math.max(this.autoPttUntil, now + s.ptthang);
+        this.autoPttUntil = Math.max(this.autoPttUntil, now + (s.ptthang ?? 250));
       } else if (now < this.autoPttUntil) {
         autoPttWanted = true;
       }
+    } else if (s.pttkey && now < this.autoPttUntil) {
+      autoPttWanted = true;
     }
 
     const wantPtt = Boolean(actions.ptt || autoPttWanted);
@@ -665,9 +672,9 @@ export class VirtualHaliKeyPro {
       this.pttAsserted = false;
     }
 
-    // Lead time delays Note 30 key-down, NOT local sidetone (Section 5.4).
     let delayedStraight = txStraight;
-    if (txStraight && s.pttkey && mode !== "sw" && s.pttlead > 0 && now - this.pttAssertedAt < s.pttlead) {
+    const leadMs = s.pttlead ?? 0;
+    if (txStraight && autoPttAllowed && leadMs > 0 && now - this.pttAssertedAt < leadMs) {
       delayedStraight = false;
     }
 
@@ -703,10 +710,8 @@ export class VirtualHaliKeyPro {
     }
   }
 
-  /**
-   * Compute OLED display lines & state for rendering.
-   */
   getOledState() {
+    if (!this.profile.hasOled) return null;
     const s = this.config.settings;
     const sinceBoot = this.now - this.bootTime;
 
@@ -714,31 +719,15 @@ export class VirtualHaliKeyPro {
       const cat = MENU_TREE[this.menu.catIndex];
       const item = cat.items[this.menu.itemIndex];
       if (this.menu.level === 0) {
-        return {
-          mode: "menu",
-          topLeft: "MENU",
-          bottomLeft: `> ${cat.label}`,
-          right: `${this.menu.catIndex + 1}/${MENU_TREE.length}`,
-        };
+        return { mode: "menu", topLeft: "MENU", bottomLeft: `> ${cat.label}`, right: `${this.menu.catIndex + 1}/${MENU_TREE.length}` };
       }
       if (this.menu.level === 1) {
         const valText = item.type === "action" ? "[OK]" : this._menuValueShort(item);
-        return {
-          mode: "menu",
-          topLeft: cat.label,
-          bottomLeft: `> ${item.label}`,
-          right: valText,
-        };
+        return { mode: "menu", topLeft: cat.label, bottomLeft: `> ${item.label}`, right: valText };
       }
-      return {
-        mode: "menu-edit",
-        topLeft: item.label,
-        bottomLeft: `[ ${this._menuValueShort(item)} ]`,
-        right: "↑↓",
-      };
+      return { mode: "menu-edit", topLeft: item.label, bottomLeft: `[ ${this._menuValueShort(item)} ]`, right: "↑↓" };
     }
 
-    // Boot ID banner (first 5s)
     if (sinceBoot < BOOT_ID_MS) {
       return {
         mode: "boot",
@@ -748,18 +737,11 @@ export class VirtualHaliKeyPro {
       };
     }
 
-    // Disabled inputs banner (first 60s after boot if any mapped input was disabled)
     const disabledMapped = [...this.disabledInputs].filter((inp) => this.config.mappings[inp] !== "none");
     if (disabledMapped.length > 0 && sinceBoot < DISABLED_BANNER_MS && !this.playback) {
-      return {
-        mode: "warning",
-        topLeft: "Inputs disabled:",
-        bottomLeft: disabledMapped.join(", "),
-        right: String(s.wpm),
-      };
+      return { mode: "warning", topLeft: "Inputs disabled:", bottomLeft: disabledMapped.join(", "), right: String(s.wpm) };
     }
 
-    // Sending / playing message scrolls in upper-left
     if (this.playback) {
       const windowStart = Math.max(0, this.playback.charIndex - 2);
       const slice = this.playback.text.slice(windowStart, windowStart + 14).toUpperCase();
@@ -787,15 +769,11 @@ export class VirtualHaliKeyPro {
     return item.unit ? `${val}${item.unit}` : String(val);
   }
 
-  /**
-   * Compute physical LED colors (Tx status RGB, Msgs 1–4, OHIS green/yellow).
-   */
   getLedState() {
     const s = this.config.settings;
-    const enabled = s.led && s.ledbrightness > 0;
-    const brightness = enabled ? s.ledbrightness / 100 : 0;
+    const enabled = s.led && (s.ledbrightness ?? 100) > 0;
+    const brightness = enabled ? (s.ledbrightness ?? 100) / 100 : 0;
 
-    // Status / Tx LED
     let statusColor = "off";
     const sinceBoot = this.now - this.bootTime;
     if (enabled) {
@@ -805,18 +783,17 @@ export class VirtualHaliKeyPro {
       else if (this.now < this.purpleUntil) statusColor = "purple";
       else {
         let r = 0, g = 0, b = 0;
-        if (this.midiState.straight) { r = 255; g = 210; } // Yellow
-        if (this.midiState.dit) { r = 255; } // Red
-        if (this.midiState.dah) { g = 255; } // Green
-        if (this.midiState.ptt) { b = 255; } // Blue
+        if (this.midiState.straight) { r = 255; g = 210; }
+        if (this.midiState.dit) { r = 255; }
+        if (this.midiState.dah) { g = 255; }
+        if (this.midiState.ptt) { b = 255; }
         if (r || g || b) statusColor = `rgb(${r}, ${g}, ${b})`;
       }
     }
 
-    // Message LEDs 1..4
     const msgs = {};
     for (const slot of MESSAGE_SLOTS) {
-      if (!enabled) {
+      if (!enabled || !this.profile.hasButtons) {
         msgs[slot] = "off";
         continue;
       }
@@ -836,14 +813,11 @@ export class VirtualHaliKeyPro {
       brightness,
       status: statusColor,
       msgs,
-      ohisGreen: true,
-      ohisYellow: Boolean(this.midiState.straight || this.midiState.dit || this.midiState.dah),
+      ohisGreen: this.profile.hasOhis,
+      ohisYellow: this.profile.hasOhis && Boolean(this.midiState.straight || this.midiState.dit || this.midiState.dah),
     };
   }
 
-  /**
-   * Execute a single HaliKey Pro serial console command and return its text response.
-   */
   execCommand(rawLine, now = this.now) {
     this.now = now;
     const line = String(rawLine ?? "").trim();
@@ -858,7 +832,36 @@ export class VirtualHaliKeyPro {
     const args = rest ? rest.split(/\s+/) : [];
     const s = this.config.settings;
 
+    // Simulate legacy pre-rewrite HaliKey MIDI firmware
+    if (this.firmwareVersion === "legacy-midi") {
+      if (cmd === "/show") {
+        return [
+          "Built: Jun 23 2026 14:31:22  Hash: 4841597",
+          `LEDs:     ${s.led ? "On" : "Off"}`,
+          "MIDI:     On",
+          `Timing:   ${s.timing ? "On" : "Off"}`,
+          "Serial:   On",
+          `PTT:      ${s.ptttip ? "On" : "Off"}`,
+          "DEBUG:    Off",
+        ].join("\n");
+      }
+      if (cmd === "/help") {
+        return "Legacy HaliKey MIDI firmware (pre-2026-12). Upgrade at halibut-electronics.github.io/HaliKey-Firmware/flasher/ for /dump, /map, and /msg.";
+      }
+      return `Error: "${cmd}" is not supported on original HaliKey MIDI firmware. Upgrade to unified firmware.`;
+    }
+
+    const supportedSettings = new Set(getDeviceSettingDefs(this.deviceModel).map((d) => d.key));
+    const requireSetting = (key) => {
+      if (!supportedSettings.has(key)) {
+        return `Error: "${cmd}" is not supported on ${this.profile.name}.`;
+      }
+      return null;
+    };
+
     const handleBool = (key, label) => {
+      const err = requireSetting(key);
+      if (err) return err;
       if (args.length === 0) {
         s[key] = !s[key];
       } else {
@@ -872,6 +875,8 @@ export class VirtualHaliKeyPro {
     };
 
     const handleInt = (key, label, unit = "") => {
+      const err = requireSetting(key);
+      if (err) return err;
       if (args.length === 0) return `${label}: ${s[key]}${unit ? " " + unit : ""}`;
       const res = validateSettingValue(key, Number(args[0]));
       if (!res.ok) return `Error: ${res.error}`;
@@ -888,69 +893,58 @@ export class VirtualHaliKeyPro {
     };
 
     switch (cmd) {
-      case "/help":
+      case "/help": {
+        const cmds = getDeviceSettingDefs(this.deviceModel).map((d) => d.command);
         return [
-          "HaliKey Pro Serial Console Commands:",
-          "  /show                Show settings, versions, and stats",
-          "  /dump                Print all settings as commands",
-          "  /save                Save settings immediately",
-          "  /wipe                Factory reset settings & messages",
-          "  /reboot | /reset     Restart HaliKey Pro",
-          "  /id [XXXX]           Show or set 4-char device ID",
-          "  /mode [a|b|sw|straight]",
-          "  /wpm [char] [word]   Speed (5-60) & optional Farnsworth word speed",
-          "  /wpmmin [5-59]       Speed knob minimum WPM",
-          "  /wpmmax [6-60]       Speed knob maximum WPM",
-          "  /weights [d c w]     Dah, char space, word space in dits",
-          "  /swap /amemory /interrupt /swmsg /sidetone /pttkey /breakin /led /timing [on|off]",
-          "  /tone [10-4000]      Sidetone frequency (Hz)",
-          "  /ramp [1-20]         Sidetone rise/fall time (ms)",
-          "  /volmode [usb|all]   USB volume knob mode",
-          "  /pttlead [0-500]     PTT lead delay (ms)",
-          "  /ptthang [0-5000]    PTT hang time (ms)",
-          "  /ledbrightness [0-100]",
-          "  /menutimeout [0-3600]",
-          "  /debounce [auto|0-50]",
-          "  /map [input action | defaults]",
-          "  /msg [1-4 [text]]    Show, set, or clear (\"\") messages",
-          "  /sendmsg [1-4]       Send message over MIDI + sidetone",
-          "  /playmsg [1-4]       Play message in headphones only",
-        ].join("\n");
-
-      case "/show": {
-        const disabled = [...this.disabledInputs];
-        return [
-          `HaliKey Pro firmware ${this.firmwareVersion}`,
-          `Hardware: ${this.hardwareVersion}  Device ID: ${this.deviceId}`,
-          `Mode: ${KEYER_MODES.find((m) => m.id === s.mode)?.label ?? s.mode}`,
-          `Speed: ${s.wpm} wpm${s.wordWpm ? ` (Farnsworth ${s.wordWpm} wpm)` : ""}  Knob: ${s.wpmmin}-${s.wpmmax} wpm`,
-          `Weights: ${s.weights.dah} ${s.weights.charSpace} ${s.weights.wordSpace}`,
-          `Tone: ${s.tone} Hz  Sidetone: ${s.sidetone ? "On" : "Off"}  Ramp: ${s.ramp} ms  VolMode: ${s.volmode}`,
-          `PTT key: ${s.pttkey ? "On" : "Off"}  Lead: ${s.pttlead} ms  Hang: ${s.ptthang} ms  Break-in: ${s.breakin ? "On" : "Off"}`,
-          `LEDs: ${s.led ? "On" : "Off"} (${s.ledbrightness}%)  Menu timeout: ${s.menutimeout} s`,
-          `Debounce: ${s.debounce}  MoMIDI timing: ${s.timing ? "On" : "Off"}`,
-          `Inputs disabled: ${disabled.length ? disabled.join(", ") : "None"}`,
-          `Audio: 48000 Hz, ~2.1 ms latency, 0 underruns`,
-          `Unsaved changes: ${this.dirty ? "Yes" : "No"}`,
+          `${this.profile.name} Serial Console Commands:`,
+          "  /show, /dump, /save, /wipe, /reboot, /reset, /id [XXXX]",
+          "  Settings: " + [...new Set(cmds)].join(", "),
+          "  Inputs & Messages: /map, /msg, /sendmsg" + (this.profile.hasPlayMsg ? ", /playmsg" : ""),
         ].join("\n");
       }
 
+      case "/show": {
+        const disabled = [...this.disabledInputs];
+        const headerName = this.deviceModel === "pro" ? "HaliKey Pro" : "HaliKey MIDI";
+        const lines = [
+          `${headerName} firmware ${this.firmwareVersion}`,
+          `Hardware: ${this.hardwareVersion}  Device ID: ${this.deviceId}`,
+        ];
+        if (this.deviceModel === "pro") {
+          lines.push(`Mode: ${KEYER_MODES.find((m) => m.id === s.mode)?.label ?? s.mode}`);
+          lines.push(`Speed: ${s.wpm} wpm${s.wordWpm ? ` (Farnsworth ${s.wordWpm} wpm)` : ""}  Knob: ${s.wpmmin}-${s.wpmmax} wpm`);
+          lines.push(`Tone: ${s.tone} Hz  Sidetone: ${s.sidetone ? "On" : "Off"}  Ramp: ${s.ramp} ms  VolMode: ${s.volmode}`);
+          lines.push(`Audio: 48000 Hz, ~2.1 ms latency, 0 underruns`);
+        } else {
+          if (this.deviceModel === "midi") lines.push(`PTT on Tip: ${s.ptttip ? "On" : "Off"}`);
+          lines.push(`Message Speed: ${s.wpm} wpm`);
+        }
+        lines.push(`Weights: ${s.weights.dah} ${s.weights.charSpace} ${s.weights.wordSpace}`);
+        lines.push(`PTT key: ${s.pttkey ? "On" : "Off"}  Lead: ${s.pttlead} ms  Hang: ${s.ptthang} ms  Break-in: ${s.breakin ? "On" : "Off"}`);
+        lines.push(`LEDs: ${s.led ? "On" : "Off"} (${s.ledbrightness}%)  Debounce: ${s.debounce}  MoMIDI timing: ${s.timing ? "On" : "Off"}`);
+        if (this.profile.hasTrrsSleeve) {
+          lines.push(`Inputs disabled: ${disabled.length ? disabled.join(", ") : "None"}`);
+        }
+        lines.push(`Unsaved changes: ${this.dirty ? "Yes" : "No"}`);
+        return lines.join("\n");
+      }
+
       case "/dump":
-        return serializeDumpScript(this.config);
+        return serializeDumpScript(this.config, { deviceId: this.deviceModel });
 
       case "/save":
         this.saveNow(now);
         return "Settings saved.";
 
       case "/wipe":
-        this.savedConfig = createFactoryConfig();
+        this.savedConfig = createFactoryConfig(this.deviceModel);
         this.boot(now);
         return "Factory defaults restored. Rebooting...";
 
       case "/reboot":
       case "/reset":
         this.boot(now);
-        return "Rebooting HaliKey Pro...";
+        return `Rebooting ${this.profile.name}...`;
 
       case "/id": {
         if (args.length === 0) return `Device ID: ${this.deviceId}`;
@@ -962,6 +956,8 @@ export class VirtualHaliKeyPro {
       }
 
       case "/mode": {
+        const err = requireSetting("mode");
+        if (err) return err;
         if (args.length === 0) return `Mode: ${s.mode}`;
         const res = validateSettingValue("mode", args[0].toLowerCase());
         if (!res.ok) return `Error: ${res.error}`;
@@ -978,14 +974,14 @@ export class VirtualHaliKeyPro {
         const resC = validateSettingValue("wpm", Number(args[0]));
         if (!resC.ok) return `Error: ${resC.error}`;
         let wordWpm = null;
-        if (args.length >= 2) {
+        if (args.length >= 2 && supportedSettings.has("wordWpm")) {
           const resW = validateSettingValue("wordWpm", Number(args[1]));
           if (!resW.ok) return `Error: ${resW.error}`;
           if (resW.value > resC.value) return "Error: word speed cannot exceed character speed.";
           wordWpm = resW.value === resC.value ? null : resW.value;
         }
         s.wpm = resC.value;
-        s.wordWpm = wordWpm;
+        if (supportedSettings.has("wordWpm")) s.wordWpm = wordWpm;
         this.knobControlsSpeed = false;
         this._markDirty(now);
         this._emit("config");
@@ -1017,6 +1013,8 @@ export class VirtualHaliKeyPro {
       }
 
       case "/volmode": {
+        const err = requireSetting("volmode");
+        if (err) return err;
         if (args.length === 0) return `USB knob mode: ${s.volmode}`;
         const res = validateSettingValue("volmode", args[0].toLowerCase());
         if (!res.ok) return `Error: ${res.error}`;
@@ -1037,6 +1035,7 @@ export class VirtualHaliKeyPro {
         return `Debounce: ${s.debounce}`;
       }
 
+      case "/ptttip": return handleBool("ptttip", "PTT on Tip");
       case "/swap": return handleBool("swap", "Swap paddles");
       case "/amemory": return handleBool("amemory", "Iambic A memory");
       case "/interrupt": return handleBool("interrupt", "Paddle stops msg");
@@ -1048,11 +1047,12 @@ export class VirtualHaliKeyPro {
       case "/timing": return handleBool("timing", "MoMIDI timing");
 
       case "/map": {
+        const { all } = getDeviceMappingInputs(this.deviceModel);
         if (args.length === 0) {
-          return ALL_MAPPING_INPUTS.map((i) => `${i.id.padEnd(14)} ${this.config.mappings[i.id]}`).join("\n");
+          return all.map((i) => `${i.id.padEnd(14)} ${this.config.mappings[i.id]}`).join("\n");
         }
         if (args.length === 1 && args[0].toLowerCase() === "defaults") {
-          this.config.mappings = createDefaultMappings();
+          this.config.mappings = createDefaultMappings(this.deviceModel);
           this._markDirty(now);
           this._emit("config");
           return "Mappings reset to defaults.";
@@ -1060,7 +1060,7 @@ export class VirtualHaliKeyPro {
         if (args.length < 2) return "Error: usage /map [input] [action] or /map defaults";
         const inp = args[0].toLowerCase();
         const act = args[1].toLowerCase();
-        const res = validateMapping(inp, act);
+        const res = validateMapping(inp, act, this.deviceModel);
         if (!res.ok) return `Error: ${res.error}`;
         this.config.mappings[inp] = res.value;
         this._markDirty(now);
@@ -1074,9 +1074,7 @@ export class VirtualHaliKeyPro {
         }
         const slot = args[0];
         if (!MESSAGE_SLOTS.includes(slot)) return `Error: message slot must be 1 to 4.`;
-        if (args.length === 1) {
-          return `Msg ${slot}: ${this.config.messages[slot] || "(empty)"}`;
-        }
+        if (args.length === 1) return `Msg ${slot}: ${this.config.messages[slot] || "(empty)"}`;
         const idx = rest.indexOf(slot);
         let body = rest.slice(idx + slot.length).trim();
         if (body === '""' || body === "''") body = "";
@@ -1084,7 +1082,7 @@ export class VirtualHaliKeyPro {
           body = body.slice(1, -1);
         }
         this.config.messages[slot] = body;
-        this.msgLedFlash[slot] = { color: "red", until: now + 3000 }; // Red for 3s on programming finish (Sec 4.4)
+        this.msgLedFlash[slot] = { color: "red", until: now + 3000 };
         this._markDirty(now);
         this._emit("config");
         return body ? `Msg ${slot} set: ${body}` : `Msg ${slot} cleared.`;
@@ -1098,6 +1096,9 @@ export class VirtualHaliKeyPro {
       }
 
       case "/playmsg": {
+        if (!this.profile.hasPlayMsg) {
+          return `Error: /playmsg is only supported on HaliKey Pro (no headphone output on ${this.profile.name}).`;
+        }
         const slot = args[0];
         if (!MESSAGE_SLOTS.includes(slot)) return "Error: usage /playmsg [1-4]";
         const ok = this.startMessage(slot, { localOnly: true, now });
@@ -1109,3 +1110,5 @@ export class VirtualHaliKeyPro {
     }
   }
 }
+
+export const VirtualHaliKey = VirtualHaliKeyPro;

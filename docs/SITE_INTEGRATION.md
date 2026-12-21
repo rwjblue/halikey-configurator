@@ -84,9 +84,9 @@ WebSerial and WebMIDI are gated by browser Permissions Policy inside iframes. If
 
 Before publishing as an official Halibut Electronics tool, swap or wire the remaining placeholder/prototype pieces:
 
-### 1. Official Firmware Flasher Integration
+### 1. Official Firmware Flasher & Versioned Release Tree
 - The Firmware Flasher links in [index.html](../index.html) point to Halibut Electronics' unified MIDI + Pro updater at `https://halibut-electronics.github.io/HaliKey-Firmware/flasher/` (which serves the universal RP2040 + RP2350 `firmware-current.uf2`, `built.js`, and `changelog.html`).
-- Optionally add a firmware version check on connect by fetching `built.js` (which writes the release string, e.g. `2026-12-17.0`) and comparing it against the first line of `/show` (`HaliKey Pro firmware 2026-12-17.0`) — showing an *"Update available"* banner with a one-click backup reminder before opening the flasher.
+- `ReleaseRegistry` ([src/release_registry.js](../src/release_registry.js)) automatically fetches `<releaseBaseUrl>/index.json` (plus `built.js`) and pulls `<releaseBaseUrl>/<version>/schema.json` whenever a device connects, showing an *"Update available"* banner when older firmware is detected. See [RELEASE_ARTIFACTS.md](RELEASE_ARTIFACTS.md) for the exact release-tree layout and `window.HALIKEY_CONFIG_BRANDING.releaseBaseUrl` override.
 
 ### 2. Halibut Electronics Brand Assets & Fonts
 - **Fonts:** [index.html](../index.html) currently loads `Raleway` and `JetBrains Mono` from Google Fonts (`fonts.googleapis.com`). To eliminate third-party CDN calls (matching Halibut's self-hosted static ethos), bundle WOFF2 font files locally under `assets/fonts/` or use the site's self-hosted font stack.
@@ -100,8 +100,8 @@ Before publishing as an official Halibut Electronics tool, swap or wire the rema
   - Consider labeling the virtual connection button **"Try Demo (Virtual HaliKey Pro)"** or moving it into a subtle helper link when a user doesn't have a unit plugged in yet, so owners immediately see **Connect over USB…** as the primary action.
 
 ### 4. Starter Presets & Community Sharing
-- Review the starter presets in [src/presets_builtin.js](../src/presets_builtin.js) and replace example callsigns (`n1rwj`) with neutral placeholders (e.g. `w1aw` or `n6mts`) or an editable callsign field that substitutes into starter CW memories automatically.
-- Update the `$id` in [schemas/halikey-pro-preset-v1.json](../schemas/halikey-pro-preset-v1.json) to match the final production URL where the schema is hosted.
+- Review the starter presets in [src/presets_builtin.js](../src/presets_builtin.js) (currently using `n6mts` as the example callsign) or add an editable callsign field that substitutes into starter CW memories automatically.
+- Update the `$id` in [schemas/halikey-preset-v1.json](../schemas/halikey-preset-v1.json) and [schemas/release-schema-v1.json](../schemas/release-schema-v1.json) to match the final production URL where schemas are hosted.
 - Optionally add a URL hash / query-string preset loader (e.g. `?preset=<url>` or `#share=<base64>`) so operators on `halibut-electronics.groups.io` can share one-click preset links.
 
 ---

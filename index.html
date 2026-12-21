@@ -3,25 +3,25 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>HaliKey Pro Configurator &amp; Simulator (Unofficial Prototype — N1RWJ)</title>
-  <meta name="description" content="Unofficial web configurator, preset manager, and interactive simulator for the Halibut Electronics HaliKey Pro. Plan 11-input TRRS remappings, iambic timing, sidetone, and CW memories offline or over USB Serial." />
+  <title>HaliKey Configurator &amp; Simulator (Pro · MIDI+ · MIDI) — Unofficial N1RWJ</title>
+  <meta name="description" content="Unofficial web configurator, preset manager, and interactive simulator for Halibut Electronics HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI. Supports offline JSON and /dump presets, versioned firmware schemas, USB WebSerial, and live simulation." />
   <meta name="theme-color" content="#000e38" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
   <link rel="canonical" href="https://rwjblue.github.io/halikey-pro-configurator/" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="HaliKey Pro Configurator (Unofficial · N1RWJ)" />
-  <meta property="og:title" content="HaliKey Pro Web Configurator &amp; Simulator" />
-  <meta property="og:description" content="Unofficial community prototype by Rob (N1RWJ): offline presets (JSON &amp; /dump), live TRRS wiring guide, USB WebSerial configurator, and interactive OLED/WebAudio hardware simulator." />
+  <meta property="og:site_name" content="HaliKey Configurator (Unofficial · N1RWJ)" />
+  <meta property="og:title" content="HaliKey Web Configurator &amp; Simulator (Pro · MIDI+ · MIDI)" />
+  <meta property="og:description" content="Unofficial community prototype by Rob (N1RWJ): configure HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI offline or over USB WebSerial, with versioned firmware release schemas and an interactive hardware simulator." />
   <meta property="og:url" content="https://rwjblue.github.io/halikey-pro-configurator/" />
   <meta property="og:image" content="https://rwjblue.github.io/halikey-pro-configurator/assets/og-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="HaliKey Pro v3.0 Web Configurator and Interactive Simulator preview card showing the top OLED panel, four blue message buttons, and front knobs" />
+  <meta property="og:image:alt" content="HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI Web Configurator and Interactive Simulator preview card" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="HaliKey Pro Web Configurator &amp; Simulator (Unofficial · N1RWJ)" />
-  <meta name="twitter:description" content="Plan 11-input TRRS remappings, iambic timing, sidetone, and CW memories offline or over USB Serial — plus an interactive OLED/WebAudio simulator." />
+  <meta name="twitter:title" content="HaliKey Web Configurator &amp; Simulator (Pro · MIDI+ · MIDI)" />
+  <meta name="twitter:description" content="Plan TRRS/TRS input remappings, keyer timing, sidetone, and CW messages offline or over USB Serial for HaliKey Pro, MIDI+, and MIDI." />
   <meta name="twitter:image" content="https://rwjblue.github.io/halikey-pro-configurator/assets/og-card.png" />
-  <meta name="twitter:image:alt" content="HaliKey Pro v3.0 Web Configurator and Interactive Simulator preview card" />
+  <meta name="twitter:image:alt" content="HaliKey Pro and HaliKey MIDI/MIDI+ Web Configurator preview card" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Raleway:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -49,10 +49,10 @@
         </span>
         <div>
           <div class="brand-title-row">
-            <span class="brand-title">HaliKey Pro</span>
+            <span class="brand-title">HaliKey</span>
             <span class="unofficial-badge" id="unofficial-badge" title="Unofficial community project by Rob N1RWJ — not affiliated with or endorsed by Halibut Electronics">Unofficial · N1RWJ</span>
           </div>
-          <div class="brand-sub" id="brand-subtitle">Community Configurator &amp; Simulator (for Halibut Electronics HaliKey Pro)</div>
+          <div class="brand-sub" id="brand-subtitle">Configurator &amp; Simulator · Pro, MIDI+, &amp; MIDI</div>
         </div>
       </div>
 
@@ -98,31 +98,59 @@
       <span class="unofficial-banner-tag">UNOFFICIAL PROTOTYPE</span>
       <span>
         Built by <strong>Rob (N1RWJ)</strong> as a community project — <strong>not affiliated with or endorsed by Halibut Electronics</strong>.
-        Based on the public User's Guide; live USB Serial is pending bench verification on shipping hardware.
+        Covers <strong>HaliKey Pro</strong>, <strong>HaliKey MIDI+</strong>, and <strong>HaliKey MIDI</strong> from the public User's Guides; live USB Serial is pending bench verification.
         <a href="https://github.com/rwjblue/halikey-pro-configurator" target="_blank" rel="noopener">Source &amp; roadmap on GitHub ↗</a>
       </span>
     </aside>
+
+    <!-- Multi-Device & Firmware Release Selector Bar -->
+    <section class="device-bar" aria-label="Hardware model and firmware release">
+      <div class="device-switcher" role="group" aria-label="Select HaliKey model">
+        <button type="button" class="device-pill active" data-device-choice="pro" aria-pressed="true">
+          <span class="device-pill-title">HaliKey Pro</span>
+          <span class="device-pill-meta">RP2350 · Keyer · Audio · OLED · 11 inputs</span>
+        </button>
+        <button type="button" class="device-pill" data-device-choice="midi-plus" aria-pressed="false">
+          <span class="device-pill-title">HaliKey MIDI+</span>
+          <span class="device-pill-meta">RP2040 · 3 TRRS inputs · 4 messages</span>
+        </button>
+        <button type="button" class="device-pill" data-device-choice="midi" aria-pressed="false">
+          <span class="device-pill-title">HaliKey MIDI</span>
+          <span class="device-pill-meta">RP2040 · 2 TRS inputs · PTT on Tip</span>
+        </button>
+      </div>
+
+      <div class="release-selector-box">
+        <label for="select-firmware-release" class="small"><strong>Firmware release</strong></label>
+        <div class="row">
+          <select id="select-firmware-release" class="select select-compact"></select>
+          <span class="badge" id="release-source-badge" title="Active schema provenance">Bundled</span>
+        </div>
+        <div class="small muted" id="device-lock-note">Switch models freely offline, or connect USB to auto-detect device &amp; firmware.</div>
+      </div>
+    </section>
+
     <noscript>
       <div class="card alert alert-danger">
-        Enable JavaScript to use the HaliKey Pro Configurator and Simulator.
+        Enable JavaScript to use the HaliKey Configurator and Simulator.
       </div>
     </noscript>
 
     <!-- CONFIGURATOR VIEW -->
-    <section id="view-configurator" class="view-section" aria-label="HaliKey Pro Configurator">
+    <section id="view-configurator" class="view-section" aria-label="HaliKey Configurator">
       <div class="page-intro">
         <div>
-          <h1>HaliKey Pro Configurator</h1>
-          <p class="muted">
-            Plan input remappings, keyer timing, audio mixing, PTT break-in, and CW messages offline —
+          <h1 id="config-page-heading">HaliKey Pro Configurator</h1>
+          <p class="muted" id="config-page-intro">
+            <span id="config-page-intro-lead">Plan input remappings, keyer timing, audio mixing, PTT break-in, and CW messages offline —</span>
             save presets locally, share as JSON or native <code>/dump</code> scripts, or connect over USB Serial (Chrome/Edge)
             or to the built-in <button type="button" class="link-btn" id="intro-open-sim">Interactive Simulator</button>.
           </p>
         </div>
         <div class="intro-links">
-          <a href="https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20Pro%20User%20Guide.pdf" target="_blank" rel="noopener">User Guide (PDF) ↗</a>
+          <a id="link-user-guide" href="https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20Pro%20User%20Guide.pdf" target="_blank" rel="noopener">User Guide (PDF) ↗</a>
           <a href="https://halibut-electronics.github.io/HaliKey-Firmware/flasher/" target="_blank" rel="noopener">Firmware Flasher ↗</a>
-          <a href="https://electronics.halibut.com/product/halikey-pro/" target="_blank" rel="noopener">Product Page ↗</a>
+          <a id="link-product-page" href="https://electronics.halibut.com/product/halikey-pro/" target="_blank" rel="noopener">Product Page ↗</a>
           <a href="https://github.com/rwjblue/halikey-pro-configurator" target="_blank" rel="noopener">GitHub Repo ↗</a>
         </div>
       </div>
@@ -133,12 +161,12 @@
           <div>
             <h2 id="conn-heading">Device Connection</h2>
             <p class="small muted" id="conn-subtitle">
-              Design presets offline below, connect a physical HaliKey Pro over USB-C, or test the full read/diff/write flow against the Virtual HaliKey Pro.
+              Design presets offline below, connect any HaliKey Pro / MIDI+ / MIDI over USB-C (auto-detects model &amp; firmware release), or test against the Virtual HaliKey.
             </p>
           </div>
           <div class="row" id="conn-disconnected-actions">
             <button type="button" class="btn btn-primary" id="btn-connect-usb">Connect over USB…</button>
-            <button type="button" class="btn btn-secondary" id="btn-connect-virtual">Connect Virtual HaliKey Pro</button>
+            <button type="button" class="btn btn-secondary" id="btn-connect-virtual">Connect Virtual HaliKey</button>
           </div>
           <div class="row" id="conn-connected-actions" hidden>
             <button type="button" class="btn btn-secondary" id="btn-device-read">Read again</button>
@@ -152,17 +180,19 @@
         <div class="row small muted" id="usb-extra-row">
           <label class="inline-check">
             <input type="checkbox" id="chk-show-all-ports" />
-            Show all serial ports (if VID <code>0x2E8A</code> / PID <code>0x10CD</code> filter hides your unit)
+            Show all serial ports (default filter: VID <code>0x2E8A</code> · PID <code>0x10CD</code> Pro / <code>0x10CC</code> MIDI)
           </label>
           <span id="webserial-support-note"></span>
         </div>
 
         <div id="device-info-strip" class="device-info-strip" hidden></div>
+        <div id="legacy-firmware-banner" class="alert alert-warning" hidden></div>
+        <div id="update-available-banner" class="alert" hidden></div>
         <div id="device-parse-warnings" class="alert alert-warning" hidden></div>
         <p id="conn-status" class="status-msg" role="status"></p>
         <p id="conn-error" class="error-msg" role="alert"></p>
 
-        <!-- Diff & Write Review Bar (shown when connected) -->
+        <!-- Diff & Write Review Bar -->
         <div id="diff-bar" class="diff-bar" hidden>
           <div class="row spread">
             <strong id="diff-summary" role="status"></strong>
@@ -181,9 +211,9 @@
             <div class="row spread">
               <label class="inline-check small">
                 <input type="checkbox" id="chk-auto-save-write" checked />
-                Send <code>/save</code> immediately after writing (otherwise HaliKey Pro auto-saves after 15 seconds)
+                Send <code>/save</code> immediately after writing (otherwise HaliKey auto-saves after 15 seconds)
               </label>
-              <button type="button" class="btn btn-primary" id="btn-write-device">Write to HaliKey Pro</button>
+              <button type="button" class="btn btn-primary" id="btn-write-device">Write to HaliKey</button>
             </div>
           </div>
         </div>
@@ -210,14 +240,14 @@
         </details>
       </section>
 
-      <!-- Preset Manager Card (FT-891 inspired) -->
+      <!-- Preset Manager Card -->
       <section class="card preset-card" aria-labelledby="preset-heading">
         <div class="row spread">
           <div>
             <h2 id="preset-heading">Preset Workspace</h2>
             <p class="small muted" id="preset-scope-note"></p>
           </div>
-          <span class="badge badge-accent" id="draft-badge">Saved · Factory Defaults</span>
+          <span class="badge badge-accent" id="draft-badge">Ready</span>
         </div>
 
         <div class="preset-grid-top">
@@ -263,12 +293,12 @@
       <!-- Warnings Banner -->
       <div id="config-warnings" class="warnings-stack" aria-live="polite"></div>
 
-      <!-- Visual Hardware Preview + Section Sub-nav -->
+      <!-- Visual Hardware Preview -->
       <section class="card hardware-preview-card" aria-labelledby="hw-preview-heading">
         <div class="row spread">
           <div>
             <h2 id="hw-preview-heading">HaliKey Pro v3.0 Layout</h2>
-            <p class="small muted">Click any button, jack, knob, or the OLED to jump to its configuration below.</p>
+            <p class="small muted" id="hw-preview-sub">Click any control, jack, or LED to jump to its configuration below.</p>
           </div>
           <div class="row">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-try-in-sim">Load draft into Simulator →</button>
@@ -279,12 +309,12 @@
 
       <!-- Section Navigation Pills -->
       <nav class="section-nav" aria-label="Configuration categories">
-        <a href="#sec-mapping" class="pill-link">1. Input &amp; Knob Mapping</a>
-        <a href="#sec-keyer" class="pill-link">2. Keyer &amp; Timing</a>
-        <a href="#sec-audio" class="pill-link">3. Audio &amp; Side-Tone</a>
-        <a href="#sec-ptt" class="pill-link">4. PTT &amp; Break-In</a>
-        <a href="#sec-messages" class="pill-link">5. CW Messages</a>
-        <a href="#sec-device" class="pill-link">6. Device &amp; Firmware</a>
+        <a href="#sec-mapping" class="pill-link" id="nav-pill-mapping">1. Input Mapping</a>
+        <a href="#sec-keyer" class="pill-link" id="nav-pill-keyer">2. Keyer &amp; Timing</a>
+        <a href="#sec-audio" class="pill-link" id="nav-pill-audio">3. Audio &amp; Side-Tone</a>
+        <a href="#sec-ptt" class="pill-link" id="nav-pill-ptt">4. PTT &amp; Break-In</a>
+        <a href="#sec-messages" class="pill-link" id="nav-pill-messages">5. CW Messages</a>
+        <a href="#sec-device" class="pill-link" id="nav-pill-device">6. Device &amp; Firmware</a>
       </nav>
 
       <!-- 1. Input & Knob Mapping -->
@@ -292,9 +322,8 @@
         <div class="row spread">
           <div>
             <h2 id="sec-mapping-h">Input &amp; Knob Mapping (<code>/map</code>)</h2>
-            <p class="small muted">
-              All 11 digital inputs (3 contacts on Paddles TRRS, 3 on PTT TRRS, OHIS PTT, and 4 top buttons) plus the 3 front knobs can be remapped to any action.
-              Unchecked items stay omitted from partial presets ("leave alone" on device).
+            <p class="small muted" id="sec-mapping-desc">
+              Remap inputs to any action. Unchecked items stay omitted from partial presets ("leave alone" on device).
             </p>
           </div>
           <div class="row">
@@ -305,19 +334,21 @@
 
         <div class="mapping-layout">
           <div class="mapping-tables">
-            <h3>3.5mm TRRS Sockets &amp; OHIS</h3>
+            <h3 id="mapping-jacks-title">3.5mm Sockets</h3>
             <div id="mapping-jacks-grid" class="mapping-grid"></div>
-            <h3>Top Message Buttons</h3>
-            <div id="mapping-buttons-grid" class="mapping-grid"></div>
-            <details class="knob-map-details">
+            <div id="mapping-buttons-wrap">
+              <h3>Top Message Buttons</h3>
+              <div id="mapping-buttons-grid" class="mapping-grid"></div>
+            </div>
+            <details class="knob-map-details" id="mapping-knobs-wrap">
               <summary>Front Panel Rotary Knobs (advanced)</summary>
               <div id="mapping-knobs-grid" class="mapping-grid"></div>
             </details>
           </div>
 
-          <aside class="trrs-helper" aria-label="TRRS and Headset Splitter Wiring Diagram">
-            <h3>Live 3.5mm TRRS Wiring Guide</h3>
-            <p class="small muted">Updates automatically from your Paddles and PTT mappings. Ring 2 is common ground so off-the-shelf CTIA headset splitters work without custom soldering.</p>
+          <aside class="trrs-helper" aria-label="3.5mm Wiring Diagram">
+            <h3 id="wiring-guide-title">Live 3.5mm TRRS Wiring Guide</h3>
+            <p class="small muted" id="wiring-guide-desc">Updates automatically from your mappings.</p>
             <div id="trrs-diagram-mount"></div>
           </aside>
         </div>
@@ -328,14 +359,14 @@
         <div class="row spread">
           <div>
             <h2 id="sec-keyer-h">Keyer &amp; Timing</h2>
-            <p class="small muted">Hardware iambic mode, character and Farnsworth word speeds, knob range, custom element weights, debounce, and MoMIDI timing.</p>
+            <p class="small muted" id="sec-keyer-desc">Keyer mode, speeds, weights, debounce, and MoMIDI timing.</p>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" data-include-cat="keyer">Include all Keyer</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-include-keyer" data-include-cat="keyer">Include all Keyer</button>
         </div>
         <div id="settings-keyer" class="settings-grid"></div>
       </section>
 
-      <!-- 3. Audio & Side-Tone -->
+      <!-- 3. Audio & Side-Tone (Pro only) -->
       <section class="card config-section" id="sec-audio" aria-labelledby="sec-audio-h">
         <div class="row spread">
           <div>
@@ -355,7 +386,7 @@
         <div class="row spread">
           <div>
             <h2 id="sec-ptt-h">Automatic PTT &amp; Break-In</h2>
-            <p class="small muted">Assert MIDI Note 31 automatically when keying in Iambic or Straight Key modes, with lead delay (without delaying your sidetone) and hang time.</p>
+            <p class="small muted" id="sec-ptt-desc">Assert MIDI Note 31 automatically with lead delay and hang time.</p>
           </div>
           <button type="button" class="btn btn-ghost btn-sm" data-include-cat="ptt">Include all PTT</button>
         </div>
@@ -367,9 +398,9 @@
         <div class="row spread">
           <div>
             <h2 id="sec-messages-h">Programmable CW Messages (<code>/msg 1–4</code>)</h2>
-            <p class="small muted">
+            <p class="small muted" id="sec-messages-desc">
               Wrap prosigns in angle brackets to run characters together (e.g. <code>&lt;sk&gt;</code>, <code>&lt;ar&gt;</code>, <code>&lt;hh&gt;</code>).
-              Preview timing and audio right in your browser, or test on a connected HaliKey Pro with <code>/playmsg</code> (headphones only) or <code>/sendmsg</code>.
+              Preview timing and audio right in your browser, or trigger on connected hardware.
             </p>
           </div>
           <button type="button" class="btn btn-ghost btn-sm" id="btn-msg-include-all">Include all Messages</button>
@@ -382,7 +413,7 @@
         <div class="row spread">
           <div>
             <h2 id="sec-device-h">Device, LEDs &amp; Maintenance</h2>
-            <p class="small muted">Front-panel LED settings, OLED menu timeout, device identity, and firmware tools.</p>
+            <p class="small muted">Status LED settings, device identity, and unified firmware updater.</p>
           </div>
           <button type="button" class="btn btn-ghost btn-sm" data-include-cat="device">Include all Device</button>
         </div>
@@ -392,7 +423,7 @@
           <div class="subcard">
             <h3>Device ID (<code>/id</code>)</h3>
             <p class="small muted">
-              Your HaliKey Pro appears on USB as <code>HaliKey Pro-XXXX</code>. Only change this if replacing an older unit and you want software to keep recognizing the old ID (takes effect after restart).
+              Your HaliKey appears on USB as <code>HaliKey Pro-XXXX</code> or <code>HaliKey MIDI-XXXX</code>. Only change this if replacing an older unit and you want software to keep recognizing the old ID (takes effect after restart).
             </p>
             <div class="row">
               <input type="text" id="input-device-id" class="input mono" maxlength="4" placeholder="7K3Q" style="max-width: 8rem; text-transform: uppercase;" />
@@ -401,8 +432,8 @@
           </div>
 
           <div class="subcard">
-            <h3>Hardware Actions</h3>
-            <p class="small muted">Firmware updates preserve settings when possible, but export a JSON or <code>/dump</code> backup first.</p>
+            <h3>Hardware Actions &amp; Firmware</h3>
+            <p class="small muted">One unified firmware works on both HaliKey MIDI/MIDI+ and HaliKey Pro. Export a JSON or <code>/dump</code> backup before flashing.</p>
             <div class="row">
               <button type="button" class="btn btn-secondary btn-sm" id="btn-device-reboot" disabled>Reboot (<code>/reboot</code>)</button>
               <button type="button" class="btn btn-danger btn-sm" id="btn-device-wipe" disabled>Factory reset (<code>/wipe</code>)…</button>
@@ -411,16 +442,20 @@
           </div>
         </div>
       </section>
+
+      <p class="small muted serial-note">
+        Looking for <strong>HaliKey Serial</strong> (v1 / FTDI)? HaliKey Serial uses hardware flow-control lines (CTS/DSR/DCD) with no firmware or serial CLI to configure — see the
+        <a href="https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20User%20Guide.pdf" target="_blank" rel="noopener">HaliKey User's Guide ↗</a>.
+      </p>
     </section>
 
     <!-- SIMULATOR VIEW -->
-    <section id="view-simulator" class="view-section" aria-label="HaliKey Pro Interactive Simulator" hidden>
+    <section id="view-simulator" class="view-section" aria-label="HaliKey Interactive Simulator" hidden>
       <div class="page-intro">
         <div>
-          <h1>Interactive HaliKey Pro Simulator</h1>
-          <p class="muted">
-            Behavioral simulation of HaliKey Pro v3.0: live hardware Iambic A/B, Straight Key, and Software Keyer modes,
-            <code>Hold 1+4</code> OLED configuration menu, RGB LEDs, WebAudio side-tone + RX mixer, plug short detection, and MoMIDI output.
+          <h1 id="sim-page-heading">Interactive HaliKey Pro Simulator</h1>
+          <p class="muted" id="sim-page-desc">
+            Behavioral simulation of HaliKey hardware: live keying, RGB LEDs, stored CW messages, plug short detection, and MoMIDI output.
           </p>
         </div>
         <div class="row">
@@ -430,13 +465,13 @@
       </div>
 
       <div class="sim-top-grid">
-        <!-- Hardware Faceplate & OLED -->
-        <section class="card sim-hardware-card" aria-label="Virtual HaliKey Pro Hardware">
+        <!-- Hardware Faceplate -->
+        <section class="card sim-hardware-card" aria-label="Virtual HaliKey Hardware">
           <div class="row spread">
-            <h2>Virtual HaliKey Pro <span class="mono small muted" id="sim-device-id-label">7K3Q</span></h2>
+            <h2><span id="sim-hw-title">Virtual HaliKey Pro</span> <span class="mono small muted" id="sim-device-id-label">ID: 7K3Q</span></h2>
             <div class="row">
               <button type="button" class="btn btn-primary btn-sm" id="btn-sim-audio">Enable Audio</button>
-              <label class="inline-check small">
+              <label class="inline-check small" id="sim-rx-audio-wrap">
                 <input type="checkbox" id="chk-sim-rx" />
                 Sim RX Audio
               </label>
@@ -445,25 +480,27 @@
 
           <div id="sim-panel-mount" class="panel-mount"></div>
 
-          <!-- Rotary Knob Sliders + Mix Readout -->
-          <div class="sim-knobs-bar">
-            <label class="knob-control">
-              <span>USB Volume <code id="sim-knob-usb-val">72%</code></span>
-              <input type="range" id="sim-knob-usb" min="0" max="100" value="72" />
-            </label>
-            <label class="knob-control">
-              <span>Morse Volume <code id="sim-knob-morse-val">55%</code></span>
-              <input type="range" id="sim-knob-morse" min="0" max="100" value="55" />
-            </label>
-            <label class="knob-control">
-              <span>Speed Knob <code id="sim-knob-speed-val">20 WPM</code></span>
-              <input type="range" id="sim-knob-speed" min="0" max="100" value="40" />
-            </label>
+          <!-- Pro-only Rotary Knobs -->
+          <div id="sim-pro-knobs-wrap">
+            <div class="sim-knobs-bar">
+              <label class="knob-control">
+                <span>USB Volume <code id="sim-knob-usb-val">72%</code></span>
+                <input type="range" id="sim-knob-usb" min="0" max="100" value="72" />
+              </label>
+              <label class="knob-control">
+                <span>Morse Volume <code id="sim-knob-morse-val">55%</code></span>
+                <input type="range" id="sim-knob-morse" min="0" max="100" value="55" />
+              </label>
+              <label class="knob-control">
+                <span>Speed Knob <code id="sim-knob-speed-val">20 WPM</code></span>
+                <input type="range" id="sim-knob-speed" min="0" max="100" value="40" />
+              </label>
+            </div>
+            <div class="mix-meters small muted" id="sim-mix-readout" style="margin-top:8px;"></div>
           </div>
-          <div class="mix-meters small muted" id="sim-mix-readout"></div>
 
-          <!-- OLED Menu Controls -->
-          <div class="sim-menu-bar">
+          <!-- Pro-only OLED Menu Controls -->
+          <div class="sim-menu-bar" id="sim-pro-menu-wrap">
             <span class="small"><strong>OLED Menu:</strong> <span id="sim-menu-breadcrumb" class="muted">Idle (Hold Msg 1 + Msg 4 to enter)</span></span>
             <div class="row">
               <button type="button" class="btn btn-secondary btn-sm" id="btn-sim-menu-toggle">Hold 1+4 (Menu)</button>
@@ -473,13 +510,24 @@
               <button type="button" class="btn btn-ghost btn-sm sim-nav-btn" data-btn="button-4" title="Msg 4 / Enter">→ Msg 4</button>
             </div>
           </div>
+
+          <!-- MIDI/MIDI+ Quick Message Triggers & Software-Sidetone Note -->
+          <div class="sim-menu-bar" id="sim-midi-msg-wrap" hidden>
+            <span class="small muted">Send stored CW messages over Note 30 (<code>/sendmsg 1–4</code>):</span>
+            <div class="row">
+              <button type="button" class="btn btn-secondary btn-sm sim-sendmsg-btn" data-slot="1">/sendmsg 1</button>
+              <button type="button" class="btn btn-secondary btn-sm sim-sendmsg-btn" data-slot="2">/sendmsg 2</button>
+              <button type="button" class="btn btn-secondary btn-sm sim-sendmsg-btn" data-slot="3">/sendmsg 3</button>
+              <button type="button" class="btn btn-secondary btn-sm sim-sendmsg-btn" data-slot="4">/sendmsg 4</button>
+            </div>
+          </div>
         </section>
 
         <!-- Keying Bench & Plug Lab -->
         <section class="card sim-bench-card" aria-label="Paddles, Switches, and Plug Simulator">
           <h2>Paddles, Switches &amp; Keys</h2>
           <p class="small muted">
-            Hold buttons below, use keyboard (<code>[</code> Dit, <code>]</code> Dah, <code>Space</code> Straight Key, <code>P</code> PTT), or connect a USB MIDI paddle adapter.
+            Hold buttons below, use keyboard (<code>[</code> Tip, <code>]</code> Ring, <code>S</code> Sleeve, <code>P</code> PTT, <code>Space</code> PTT Ring), or connect a USB MIDI paddle adapter.
             Hold <code>Shift</code> + click to latch a contact.
           </p>
 
@@ -525,33 +573,34 @@
             <span id="sim-midi-in-status" class="muted"></span>
           </div>
 
-          <hr class="divider" />
-
-          <h3>3.5mm Plug &amp; Boot-Short Lab</h3>
-          <p class="small muted">
-            Test Section 3.7: inserting a TRS plug into Paddles shorts Sleeve to ground. At power-on HaliKey Pro disables it; hot-plugging TRS <em>after</em> boot holds Sleeve active!
-          </p>
-          <div class="plug-grid">
-            <label class="field">
-              <span>Paddles socket plug</span>
-              <select id="sim-plug-paddles" class="select">
-                <option value="trs" selected>TRS Plug (standard paddles — shorts Sleeve)</option>
-                <option value="trrs">TRRS / CTIA Headset Splitter (all 3 contacts free)</option>
-                <option value="ts">TS Mono Plug (shorts Ring &amp; Sleeve)</option>
-                <option value="unplugged">Unplugged</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>PTT socket plug</span>
-              <select id="sim-plug-ptt" class="select">
-                <option value="ts" selected>TS Mono Plug (standard footswitch — shorts Ring &amp; Sleeve)</option>
-                <option value="trs">TRS Plug (shorts Sleeve)</option>
-                <option value="trrs">TRRS / CTIA Headset Splitter (all 3 contacts free)</option>
-                <option value="unplugged">Unplugged</option>
-              </select>
-            </label>
+          <div id="sim-plug-lab-wrap">
+            <hr class="divider" />
+            <h3>3.5mm Plug &amp; Boot-Short Lab</h3>
+            <p class="small muted">
+              Inserting a TRS plug into a TRRS socket shorts Sleeve to ground. At power-on HaliKey disables it; hot-plugging TRS <em>after</em> boot holds Sleeve active!
+            </p>
+            <div class="plug-grid">
+              <label class="field" id="sim-plug-paddles-wrap">
+                <span>Paddles socket plug</span>
+                <select id="sim-plug-paddles" class="select">
+                  <option value="trs" selected>TRS Plug (standard paddles — shorts Sleeve)</option>
+                  <option value="trrs">TRRS / CTIA Headset Splitter (all 3 contacts free)</option>
+                  <option value="ts">TS Mono Plug (shorts Ring &amp; Sleeve)</option>
+                  <option value="unplugged">Unplugged</option>
+                </select>
+              </label>
+              <label class="field" id="sim-plug-ptt-wrap">
+                <span>PTT socket plug</span>
+                <select id="sim-plug-ptt" class="select">
+                  <option value="ts" selected>TS Mono Plug (standard footswitch — shorts Ring &amp; Sleeve)</option>
+                  <option value="trs">TRS Plug (shorts Sleeve)</option>
+                  <option value="trrs">TRRS / CTIA Headset Splitter (all 3 contacts free)</option>
+                  <option value="unplugged">Unplugged</option>
+                </select>
+              </label>
+            </div>
+            <div id="sim-boot-status" class="small muted" style="margin-top:8px;"></div>
           </div>
-          <div id="sim-boot-status" class="small muted"></div>
         </section>
       </div>
 
@@ -561,7 +610,7 @@
           <div class="row spread">
             <div>
               <h2>MoMIDI Output Monitor</h2>
-              <p class="small muted">Live MIDI Note events sent by the simulated HaliKey Pro (Notes 20/21 paddles, 30 straight key, 31 PTT).</p>
+              <p class="small muted">Live MIDI Note events sent by the simulated HaliKey (Notes 20/21 paddles, 30 straight key / messages, 31 PTT).</p>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-midi-clear">Clear</button>
           </div>
@@ -578,12 +627,12 @@
           <div class="row spread">
             <div>
               <h2>Virtual Serial Console</h2>
-              <p class="small muted">Run any HaliKey Pro command directly against the simulated firmware.</p>
+              <p class="small muted">Run any HaliKey command directly against the simulated firmware.</p>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-cli-clear">Clear</button>
           </div>
           <div class="row">
-            <input type="text" id="sim-cli-input" class="input mono" placeholder="/show, /mode a, /wpm 25, /msg 1 cq de n1rwj k" autocomplete="off" />
+            <input type="text" id="sim-cli-input" class="input mono" placeholder="/show, /dump, /wpm 25, /msg 1 cq de n6mts k" autocomplete="off" />
             <button type="button" class="btn btn-secondary btn-sm" id="btn-sim-cli-send">Send</button>
           </div>
           <pre id="sim-cli-log" class="terminal-log"></pre>
@@ -600,14 +649,14 @@
       <div class="small">
         Zero-build static web app · Runs 100% locally in your browser ·
         <a href="https://github.com/rwjblue/halikey-pro-configurator" target="_blank" rel="noopener">GitHub Repo ↗</a> ·
-        <a href="https://electronics.halibut.com/product/halikey-pro/" target="_blank" rel="noopener">Official HaliKey Pro page ↗</a>
+        <a href="https://electronics.halibut.com/" target="_blank" rel="noopener">Halibut Electronics ↗</a>
       </div>
     </div>
   </footer>
 
-  <!-- Compare vs. Start From Device Dialog (FT-891 inspired) -->
+  <!-- Compare vs. Start From Device Dialog -->
   <dialog id="dialog-connect-choice" class="modal" aria-labelledby="connect-choice-title">
-    <h2 id="connect-choice-title">HaliKey Pro Connected</h2>
+    <h2 id="connect-choice-title">HaliKey Connected</h2>
     <p id="connect-choice-body"></p>
     <div class="row">
       <button type="button" class="btn btn-primary" id="btn-choice-start">Start from device settings</button>
@@ -619,8 +668,8 @@
   <!-- Import /dump Text Dialog -->
   <dialog id="dialog-import-dump" class="modal" aria-labelledby="import-dump-title">
     <h2 id="import-dump-title">Import <code>/dump</code> Commands</h2>
-    <p class="small muted">Paste the output of <code>/dump</code> from CoolTerm, PuTTY, or <code>screen</code> (or any list of HaliKey Pro <code>/commands</code>).</p>
-    <textarea id="textarea-import-dump" class="textarea mono" rows="10" placeholder="/mode b&#10;/wpm 22&#10;/map paddle-sleeve ptt&#10;/msg 1 cq cq de n1rwj k"></textarea>
+    <p class="small muted">Paste the output of <code>/dump</code> from CoolTerm, PuTTY, or <code>screen</code> (or any list of HaliKey <code>/commands</code>).</p>
+    <textarea id="textarea-import-dump" class="textarea mono" rows="10" placeholder="/wpm 22&#10;/map paddle-sleeve ptt&#10;/msg 1 cq cq de n6mts k"></textarea>
     <p id="import-dump-error" class="error-msg" role="alert"></p>
     <div class="row spread">
       <button type="button" class="btn btn-ghost" id="btn-import-dump-cancel">Cancel</button>
@@ -630,8 +679,8 @@
 
   <!-- Export /dump Dialog -->
   <dialog id="dialog-export-dump" class="modal" aria-labelledby="export-dump-title">
-    <h2 id="export-dump-title">HaliKey Pro <code>/dump</code> Script</h2>
-    <p class="small muted">Paste these commands into any serial terminal connected to your HaliKey Pro, or download as a backup file.</p>
+    <h2 id="export-dump-title">HaliKey <code>/dump</code> Script</h2>
+    <p class="small muted">Paste these commands into any serial terminal connected to your HaliKey, or download as a backup file.</p>
     <label class="inline-check small">
       <input type="checkbox" id="chk-export-dump-save" checked />
       Append <code>/save</code> at the end

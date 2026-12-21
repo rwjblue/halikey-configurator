@@ -1,10 +1,8 @@
 /**
- * Faithful interactive SVG enclosure of the Halibut Electronics HaliKey Pro v3.0
- * (Top, Front, and Back views).
- *
- * Used in both the Configurator (click a button/jack/knob to focus its setting)
- * and the Simulator (live OLED display, pressable Msg 1–4 buttons, RGB LEDs,
- * and rotatable knob pointers).
+ * Faithful interactive SVG hardware enclosures for:
+ * - HaliKey Pro v3.0 (Top OLED + 4 buttons, Front knobs/LEDs/Paddles, Back CTIA/OHIS/USB-C/PTT)
+ * - HaliKey MIDI+ (Compact black dongle with sky-blue silkscreen, USB-C, 3.5mm TRRS, single RGB LED)
+ * - HaliKey MIDI (Compact black dongle with sky-blue silkscreen, USB-C, 3.5mm TRS, single RGB LED)
  */
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -25,13 +23,10 @@ function ledColorHex(color) {
   if (color === "green") return "#22c55e";
   if (color === "red") return "#ef4444";
   if (color === "purple") return "#c084fc";
-  return color; // rgb(...)
+  return color;
 }
 
-export function createHardwarePanel(container, { mode = "configurator", onSelect = null, onButtonPress = null } = {}) {
-  const doc = container.ownerDocument;
-  container.textContent = "";
-
+function buildProPanel(doc, container, { mode, onSelect, onButtonPress }) {
   const root = doc.createElement("div");
   root.className = "hk-enclosure";
 
@@ -47,20 +42,16 @@ export function createHardwarePanel(container, { mode = "configurator", onSelect
   topBox.append(topCap);
 
   const topSvg = el(doc, "svg", { viewBox: "0 0 420 265", class: "hk-svg", role: "img", "aria-label": "HaliKey Pro v3.0 top view" });
-  // Anodized black aluminum body
   topSvg.append(el(doc, "rect", { x: 10, y: 12, width: 400, height: 238, rx: 14, fill: "#171b22", stroke: "#48566d", "stroke-width": 2 }));
   topSvg.append(el(doc, "rect", { x: 15, y: 17, width: 390, height: 228, rx: 10, fill: "#1d222b", stroke: "#2b3342", "stroke-width": 1 }));
 
-  // Top edge legends (corresponding to back panel ports)
   for (const [x, txt] of [[56, "PTT"], [130, "USB"], [250, "OHIS"], [354, "CTIA Headset"]]) {
     topSvg.append(el(doc, "text", { x, y: 34, fill: "#cbd5e1", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 600 }, txt));
   }
 
-  // Main Silkscreen Title
   topSvg.append(el(doc, "text", { x: 210, y: 74, fill: "#f1f5f9", "font-size": 31, "font-family": "var(--font-sans)", "font-weight": 700, "text-anchor": "middle", "letter-spacing": "0.02em" }, "HaliKey Pro v3.0"));
   topSvg.append(el(doc, "text", { x: 96, y: 102, fill: "#cbd5e1", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "electronics.halibut.com"));
 
-  // Halibut fish-and-bubbles ASCII/vector motif on lower-left
   const fishGroup = el(doc, "g", { fill: "#d8e3f2", "font-family": "var(--font-mono)", "font-size": 13, "font-weight": 700, style: "font-variant-ligatures: none;" });
   fishGroup.append(el(doc, "text", { x: 52, y: 140 }, "o"));
   fishGroup.append(el(doc, "text", { x: 64, y: 148 }, "o"));
@@ -69,7 +60,6 @@ export function createHardwarePanel(container, { mode = "configurator", onSelect
   fishGroup.append(el(doc, "text", { x: 40, y: 185 }, "><>"));
   topSvg.append(fishGroup);
 
-  // OLED Display bezel & glass
   const oledGroup = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "OLED display" });
   oledGroup.append(el(doc, "rect", { x: 182, y: 88, width: 170, height: 48, rx: 4, fill: "#050911", stroke: "#475569", "stroke-width": 1.6 }));
   oledGroup.append(el(doc, "rect", { x: 186, y: 92, width: 162, height: 40, rx: 2, fill: "#061426" }));
@@ -80,12 +70,9 @@ export function createHardwarePanel(container, { mode = "configurator", onSelect
   oledGroup.addEventListener("click", () => onSelect?.("keyer"));
   topSvg.append(oledGroup);
 
-  // Menu: Hold 1+4 legend + bracket
   topSvg.append(el(doc, "path", { d: "M172 152 V146 H204 M322 146 H354 V152", fill: "none", stroke: "#cbd5e1", "stroke-width": 1.4 }));
   topSvg.append(el(doc, "text", { x: 263, y: 150, fill: "#e2e8f0", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Menu: Hold 1+4"));
 
-  // 4 Backlit sky-blue pushbuttons (Msg 1..4)
-  const msgButtons = {};
   const msgArrows = ["←", "↓", "↑", "→"];
   for (let i = 0; i < 4; i++) {
     const slot = String(i + 1);
@@ -109,24 +96,19 @@ export function createHardwarePanel(container, { mode = "configurator", onSelect
     } else {
       g.addEventListener("click", () => onSelect?.(inputId));
     }
-
-    msgButtons[slot] = { group: g, cap };
     topSvg.append(g);
   }
 
-  // Bottom edge legends (corresponding to front panel)
   topSvg.append(el(doc, "text", { x: 102, y: 228, fill: "#cbd5e1", "font-size": 9.5, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "Volume"));
   for (const [x, txt] of [[60, "USB"], [136, "Sidetone"], [265, "Paddles"], [350, "Speed"]]) {
     topSvg.append(el(doc, "text", { x, y: 240, fill: "#e2e8f0", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 600 }, txt));
   }
-
   topBox.append(topSvg);
 
   // --- FRONT & BACK STACK ---
   const sideStack = doc.createElement("div");
   sideStack.className = "hk-side-stack";
 
-  // Front Panel
   const frontBox = doc.createElement("div");
   frontBox.className = "hk-view-box";
   const frontCap = doc.createElement("div");
@@ -140,14 +122,8 @@ export function createHardwarePanel(container, { mode = "configurator", onSelect
     frontSvg.append(el(doc, "circle", { cx, cy, r: 4.5, fill: "#0e1218", stroke: "#58677f", "stroke-width": 1.2 }));
   }
 
-  // Knobs helper
   const knobPointers = {};
-  const knobConfigs = [
-    { id: "usb-knob", label: "USB", cx: 56, cy: 70 },
-    { id: "morse-knob", label: "Morse", cx: 122, cy: 70 },
-    { id: "speed-knob", label: "Speed", cx: 286, cy: 70 },
-  ];
-  for (const k of knobConfigs) {
+  for (const k of [{ id: "usb-knob", label: "USB", cx: 56, cy: 70 }, { id: "morse-knob", label: "Morse", cx: 122, cy: 70 }, { id: "speed-knob", label: "Speed", cx: 286, cy: 70 }]) {
     const g = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": `${k.label} knob` });
     g.append(el(doc, "text", { x: k.cx, y: 34, fill: "#f1f5f9", "font-size": 12.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, k.label));
     g.append(el(doc, "circle", { cx: k.cx, cy: k.cy, r: 21, fill: "#0c1017", stroke: "#52627b", "stroke-width": 1.5 }));
@@ -159,7 +135,6 @@ export function createHardwarePanel(container, { mode = "configurator", onSelect
     frontSvg.append(g);
   }
 
-  // Msgs 1..4 LEDs + Tx Status LED
   frontSvg.append(el(doc, "text", { x: 175, y: 66, fill: "#e2e8f0", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Msgs"));
   frontSvg.append(el(doc, "text", { x: 204, y: 66, fill: "#e2e8f0", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Tx"));
   const msgLedDots = {};
@@ -174,17 +149,14 @@ export function createHardwarePanel(container, { mode = "configurator", onSelect
   const txLedDot = el(doc, "circle", { cx: 204, cy: 76, r: 4.2, fill: "#1f2735", stroke: "#475569", "stroke-width": 1 });
   frontSvg.append(txLedDot);
 
-  // Paddles 3.5mm TRRS Jack
   const padJack = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "Paddles 3.5mm TRRS socket" });
   padJack.append(el(doc, "text", { x: 235, y: 51, fill: "#f1f5f9", "font-size": 11.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Paddles"));
   padJack.append(el(doc, "circle", { cx: 235, cy: 74, r: 12.5, fill: "#0c1017", stroke: "#64748b", "stroke-width": 2 }));
   padJack.append(el(doc, "circle", { cx: 235, cy: 74, r: 6.5, fill: "#02050a" }));
   padJack.addEventListener("click", () => onSelect?.("paddle-tip"));
   frontSvg.append(padJack);
-
   frontBox.append(frontSvg);
 
-  // Back Panel
   const backBox = doc.createElement("div");
   backBox.className = "hk-view-box";
   const backCap = doc.createElement("div");
@@ -198,7 +170,6 @@ export function createHardwarePanel(container, { mode = "configurator", onSelect
     backSvg.append(el(doc, "circle", { cx, cy, r: 4.5, fill: "#0e1218", stroke: "#58677f", "stroke-width": 1.2 }));
   }
 
-  // CTIA Headset
   const ctiaG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "CTIA Headset 3.5mm TRRS socket" });
   ctiaG.append(el(doc, "text", { x: 52, y: 40, fill: "#f1f5f9", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "CTIA"));
   ctiaG.append(el(doc, "text", { x: 52, y: 52, fill: "#cbd5e1", "font-size": 9.5, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "Headset"));
@@ -207,7 +178,6 @@ export function createHardwarePanel(container, { mode = "configurator", onSelect
   ctiaG.addEventListener("click", () => onSelect?.("audio"));
   backSvg.append(ctiaG);
 
-  // OHIS RJ45 + Yellow/Green LEDs
   const ohisG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "OHIS RJ45 headset port" });
   ohisG.append(el(doc, "rect", { x: 96, y: 24, width: 64, height: 54, rx: 3, fill: "#cbd5e1", stroke: "#64748b", "stroke-width": 1.5 }));
   ohisG.append(el(doc, "rect", { x: 104, y: 34, width: 48, height: 36, rx: 2, fill: "#0b0f18" }));
@@ -218,7 +188,6 @@ export function createHardwarePanel(container, { mode = "configurator", onSelect
   ohisG.addEventListener("click", () => onSelect?.("ohis-ptt"));
   backSvg.append(ohisG);
 
-  // Computer USB-C
   const usbG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "Computer USB-C port" });
   usbG.append(el(doc, "text", { x: 222, y: 54, fill: "#f1f5f9", "font-size": 11, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Computer"));
   usbG.append(el(doc, "rect", { x: 204, y: 67, width: 36, height: 14, rx: 7, fill: "#0b0f18", stroke: "#94a3b8", "stroke-width": 1.8 }));
@@ -226,14 +195,12 @@ export function createHardwarePanel(container, { mode = "configurator", onSelect
   usbG.addEventListener("click", () => onSelect?.("connection"));
   backSvg.append(usbG);
 
-  // PTT 3.5mm TRRS Jack
   const pttJack = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "PTT 3.5mm TRRS socket" });
   pttJack.append(el(doc, "text", { x: 290, y: 54, fill: "#f1f5f9", "font-size": 11.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "PTT"));
   pttJack.append(el(doc, "circle", { cx: 290, cy: 74, r: 12.5, fill: "#0c1017", stroke: "#64748b", "stroke-width": 2 }));
   pttJack.append(el(doc, "circle", { cx: 290, cy: 74, r: 6.5, fill: "#02050a" }));
   pttJack.addEventListener("click", () => onSelect?.("ptt-tip"));
   backSvg.append(pttJack);
-
   backBox.append(backSvg);
 
   sideStack.append(frontBox, backBox);
@@ -241,41 +208,122 @@ export function createHardwarePanel(container, { mode = "configurator", onSelect
   root.append(viewsRow);
   container.append(root);
 
-  function setKnobAngle(knobId, normalized) {
-    const info = knobPointers[knobId];
-    if (!info) return;
-    // Sweep from -135 deg (CCW) to +135 deg (CW)
-    const angleDeg = -135 + Math.max(0, Math.min(1, normalized)) * 270;
-    const rad = ((angleDeg - 90) * Math.PI) / 180;
-    info.line.setAttribute("x2", (info.cx + Math.cos(rad) * 13).toFixed(1));
-    info.line.setAttribute("y2", (info.cy + Math.sin(rad) * 13).toFixed(1));
-  }
-
-  function update({ oled, leds, knobs }) {
-    if (oled) {
-      oledTopLeft.textContent = oled.topLeft ?? "HaliKey Pro";
-      oledBottomLeft.textContent = oled.bottomLeft ?? "Iambic B";
-      oledRight.textContent = oled.right ?? "20";
-      oledRight.setAttribute("font-size", String(oled.right ?? "").length > 3 ? "13" : "24");
-    }
-    if (leds) {
-      const opacity = leds.brightness > 0 ? Math.max(0.35, leds.brightness) : 1;
-      txLedDot.setAttribute("fill", ledColorHex(leds.status));
-      txLedDot.setAttribute("fill-opacity", leds.status === "off" ? "1" : String(opacity));
-      for (const slot of ["1", "2", "3", "4"]) {
-        const c = leds.msgs?.[slot] ?? "off";
-        msgLedDots[slot].setAttribute("fill", ledColorHex(c));
-        msgLedDots[slot].setAttribute("fill-opacity", c === "off" ? "1" : String(opacity));
+  return {
+    update({ oled, leds, knobs }) {
+      if (oled) {
+        oledTopLeft.textContent = oled.topLeft ?? "HaliKey Pro";
+        oledBottomLeft.textContent = oled.bottomLeft ?? "Iambic B";
+        oledRight.textContent = oled.right ?? "20";
+        oledRight.setAttribute("font-size", String(oled.right ?? "").length > 3 ? "13" : "24");
       }
-      ohisGreenLed.setAttribute("fill", leds.ohisGreen ? "#22c55e" : "#1c3324");
-      ohisYellowLed.setAttribute("fill", leds.ohisYellow ? "#facc15" : "#4a4319");
-    }
-    if (knobs) {
-      for (const [id, val] of Object.entries(knobs)) {
-        setKnobAngle(id, val);
+      if (leds) {
+        const opacity = leds.brightness > 0 ? Math.max(0.35, leds.brightness) : 1;
+        txLedDot.setAttribute("fill", ledColorHex(leds.status));
+        txLedDot.setAttribute("fill-opacity", leds.status === "off" ? "1" : String(opacity));
+        for (const slot of ["1", "2", "3", "4"]) {
+          const c = leds.msgs?.[slot] ?? "off";
+          msgLedDots[slot].setAttribute("fill", ledColorHex(c));
+          msgLedDots[slot].setAttribute("fill-opacity", c === "off" ? "1" : String(opacity));
+        }
+        ohisGreenLed.setAttribute("fill", leds.ohisGreen ? "#22c55e" : "#1c3324");
+        ohisYellowLed.setAttribute("fill", leds.ohisYellow ? "#facc15" : "#4a4319");
       }
-    }
-  }
+      if (knobs) {
+        for (const [id, val] of Object.entries(knobs)) {
+          const info = knobPointers[id];
+          if (!info) continue;
+          const angleDeg = -135 + Math.max(0, Math.min(1, val)) * 270;
+          const rad = ((angleDeg - 90) * Math.PI) / 180;
+          info.line.setAttribute("x2", (info.cx + Math.cos(rad) * 13).toFixed(1));
+          info.line.setAttribute("y2", (info.cy + Math.sin(rad) * 13).toFixed(1));
+        }
+      }
+    },
+  };
+}
 
-  return { update };
+function buildMidiDonglePanel(doc, container, { deviceModel, onSelect }) {
+  const isPlus = deviceModel === "midi-plus";
+  const label = isPlus ? "HaliKey MIDI+" : "HaliKey MIDI";
+  const jackLabel = isPlus ? "3.5mm TRRS (Tip · Ring · Sleeve)" : "3.5mm TRS (Tip · Ring · Ground)";
+
+  const root = doc.createElement("div");
+  root.className = "hk-enclosure hk-dongle-enclosure";
+
+  const box = doc.createElement("div");
+  box.className = "hk-view-box";
+  const cap = doc.createElement("div");
+  cap.className = "hk-view-caption";
+  cap.textContent = `${label} Compact Dongle (38.5 × 18.8 × 11.7 mm · RP2040)`;
+  box.append(cap);
+
+  const svg = el(doc, "svg", { viewBox: "0 0 560 190", class: "hk-svg", role: "img", "aria-label": `${label} hardware dongle` });
+
+  // Left side USB-C plug/port callout
+  const usbG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "USB-C computer port" });
+  usbG.append(el(doc, "rect", { x: 26, y: 69, width: 58, height: 34, rx: 6, fill: "#1e293b", stroke: "#64748b", "stroke-width": 1.6 }));
+  usbG.append(el(doc, "rect", { x: 42, y: 79, width: 26, height: 14, rx: 7, fill: "#070b14", stroke: "#94a3b8", "stroke-width": 1.6 }));
+  usbG.append(el(doc, "text", { x: 55, y: 122, fill: "#cbd5e1", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "USB-C"));
+  usbG.append(el(doc, "text", { x: 55, y: 136, fill: "#7d93b3", "font-size": 9, "font-family": "var(--font-sans)", "text-anchor": "middle" }, "MIDI + Serial"));
+  usbG.addEventListener("click", () => onSelect?.("connection"));
+  svg.append(usbG);
+
+  // Main all-black matte plastic dongle body (matching the real User Guide photo!)
+  svg.append(el(doc, "rect", { x: 96, y: 24, width: 320, height: 124, rx: 16, fill: "#141820", stroke: "#4a5a73", "stroke-width": 2.4 }));
+  svg.append(el(doc, "rect", { x: 103, y: 31, width: 306, height: 110, rx: 11, fill: "#1b2029", stroke: "#2d3748", "stroke-width": 1.2 }));
+
+  // Bold sky-blue "HaliKey / MIDI" or "HaliKey / MIDI+" top engraving
+  svg.append(el(doc, "text", { x: 235, y: 76, fill: "#4fc3f7", "font-size": 34, "font-family": "var(--font-sans)", "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.02em" }, "HaliKey"));
+  svg.append(el(doc, "text", { x: 235, y: 116, fill: "#4fc3f7", "font-size": 34, "font-family": "var(--font-sans)", "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.04em" }, isPlus ? "MIDI+" : "MIDI"));
+
+  // Single RGB Status LED window with glow halo
+  const ledG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "RGB Status LED" });
+  const ledHalo = el(doc, "circle", { cx: 374, cy: 86, r: 19, fill: "#1f2735", "fill-opacity": 0.25 });
+  const ledRing = el(doc, "circle", { cx: 374, cy: 86, r: 11, fill: "#0c1018", stroke: "#475569", "stroke-width": 1.5 });
+  const ledDot = el(doc, "circle", { cx: 374, cy: 86, r: 7.5, fill: "#1f2735" });
+  ledG.append(ledHalo, ledRing, ledDot);
+  ledG.append(el(doc, "text", { x: 374, y: 116, fill: "#cbd5e1", "font-size": 9.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "LED"));
+  ledG.addEventListener("click", () => onSelect?.("device"));
+  svg.append(ledG);
+
+  // Right side 3.5mm jack
+  const jackG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": jackLabel });
+  jackG.append(el(doc, "rect", { x: 416, y: 66, width: 16, height: 40, rx: 3, fill: "#283244", stroke: "#64748b", "stroke-width": 1.5 }));
+  jackG.append(el(doc, "circle", { cx: 472, cy: 86, r: 22, fill: "#0f141e", stroke: "#64748b", "stroke-width": 2.2 }));
+  jackG.append(el(doc, "circle", { cx: 472, cy: 86, r: 11, fill: "#03060c" }));
+  jackG.append(el(doc, "line", { x1: 432, y1: 86, x2: 450, y2: 86, stroke: "#64748b", "stroke-width": 2, "stroke-dasharray": "3 3" }));
+  jackG.append(el(doc, "text", { x: 472, y: 125, fill: "#e2e8f0", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, isPlus ? "3.5mm TRRS" : "3.5mm TRS"));
+  jackG.append(el(doc, "text", { x: 472, y: 139, fill: "#7d93b3", "font-size": 9, "font-family": "var(--font-sans)", "text-anchor": "middle" }, isPlus ? "Tip · Ring · Sleeve" : "Tip · Ring · Gnd"));
+  jackG.addEventListener("click", () => onSelect?.("paddle-tip"));
+  svg.append(jackG);
+
+  // LED color legend along bottom
+  const legendText = el(doc, "text", { x: 280, y: 174, fill: "#9fb2cc", "font-size": 10, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "LED: Red=Left · Green=Right · Blue=PTT · Yellow=Both/Msg · Purple=Saved");
+  svg.append(legendText);
+
+  box.append(svg);
+  root.append(box);
+  container.append(root);
+
+  return {
+    update({ leds }) {
+      if (!leds) return;
+      const hex = ledColorHex(leds.status);
+      const isOff = !leds.status || leds.status === "off";
+      const op = isOff ? 1 : Math.max(0.35, leds.brightness);
+      ledDot.setAttribute("fill", hex);
+      ledDot.setAttribute("fill-opacity", String(op));
+      ledHalo.setAttribute("fill", isOff ? "#1f2735" : hex);
+      ledHalo.setAttribute("fill-opacity", isOff ? "0" : String(0.28 * op));
+    },
+  };
+}
+
+export function createHardwarePanel(container, { deviceModel = "pro", mode = "configurator", onSelect = null, onButtonPress = null } = {}) {
+  const doc = container.ownerDocument;
+  container.textContent = "";
+  if (deviceModel === "pro") {
+    return buildProPanel(doc, container, { mode, onSelect, onButtonPress });
+  }
+  return buildMidiDonglePanel(doc, container, { deviceModel, onSelect });
 }

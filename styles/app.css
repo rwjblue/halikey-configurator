@@ -199,6 +199,108 @@ a:hover { text-decoration: underline; }
   color: #ffffff;
 }
 
+/* Multi-Device & Firmware Release Selector Bar */
+.device-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr);
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.device-switcher {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.device-pill {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
+}
+
+.device-pill:hover:not(:disabled) {
+  border-color: var(--secondary);
+  background: var(--surface-3);
+}
+
+.device-pill.active {
+  border-color: var(--accent);
+  background: var(--ok-bg);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.device-pill:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.device-pill-title {
+  font-weight: 800;
+  font-size: 0.94rem;
+}
+
+.device-pill-meta {
+  font: 600 0.72rem var(--font-mono);
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.release-selector-box {
+  display: grid;
+  gap: 5px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.select-compact {
+  min-height: 34px;
+  padding: 5px 9px;
+  font-size: 0.85rem;
+  flex: 1 1 170px;
+}
+
+.hk-dongle-enclosure {
+  max-width: 600px;
+}
+
+.serial-note {
+  margin: 0;
+  padding: 4px 2px;
+}
+
+@media (max-width: 960px) {
+  .device-bar {
+    grid-template-columns: 1fr;
+  }
+  .release-selector-box {
+    padding-left: 0;
+    padding-top: 10px;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 680px) {
+  .device-switcher {
+    grid-template-columns: 1fr;
+  }
+}
+
 .brand-sub {
   font-size: 0.78rem;
   color: #b7c9e6;

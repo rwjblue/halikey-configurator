@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { getDeviceSettingDefs } from "../src/model.js";
+import { ReleaseRegistry, compareFirmwareVersions } from "../src/release_registry.js";
+
+test("compareFirmwareVersions orders YYYY-MM-DD.N strings accurately", () => {
+  assert.ok(compareFirmwareVersions("2026-12-17.0", "2027-01-05.0") < 0);
+  assert.ok(compareFirmwareVersions("2027-01-05.1", "2027-01-05.0") > 0);
+  assert.equal(compareFirmwareVersions("2026-12-17.0", "2026-12-17.0"), 0);
+  assert.equal(compareFirmwareVersions("legacy-midi", "2026-12-17.0"), null);
+});
+
+test("ReleaseRegistry fetches remote index.json and per-version schema.json, caching results", async () => {
+  const hits = [];
+  const fakeFetch = async (url) => {
+    hits.push(url);
+    if (url.endsWith("/index.json")) {
+      return {
+        ok: true,
+        json: async () => ({
+          schema: "halikey-release-index-v1",
+          latest: "2027-02-01.0",
+          releases: [
+            { version: "2027-02-01.0", label: "2027-02-01.0 (Latest)" },
+            { version: "2026-12-17.0", label: "2026-12-17.0 (Initial Unified)" },
+          ],
+        }),
+      };
+    }
+    if (url.endsWith("/2026-12-17.0/schema.json")) {
+      return {
+        ok: true,
+        json: async () => ({
+          schema: "halikey-release-schema-v1",
+          version: "2026-12-17.0",
+          devices: {
+            pro: { settings: ["mode", "wpm"], digitalInputs: ["paddle-tip", "paddle-ring"], knobInputs: [] },
+            midi: {
+              settings: ["wpm", "ptttip"],
+              digitalInputs: ["paddle-tip", "paddle-ring"],
+              knobInputs: [],
+              settingOverrides: { wpm: { max: 50 } },
+            },
+          },
+        }),
+      };
+    }
+    return { ok: false };
+  };
+
+  const registry = new ReleaseRegistry({
+    releaseBaseUrl: "https://example.invalid/releases",
+    fetchImpl: fakeFetch,
+  });
+
+  const idx = await registry.loadIndex();
+  assert.equal(idx.source, "remote");
+  assert.equal(idx.latest, "2027-02-01.0");
+  assert.ok(idx.releases.some((r) => r.version === "2027-02-01.0"));
+
+  const rel = await registry.resolveRelease("2026-12-17.0");
+  assert.equal(rel.source, "remote");
+  assert.equal(rel.resolvedVersion, "2026-12-17.0");
+  assert.equal(rel.updateAvailable, true);
+  assert.equal(rel.latestVersion, "2027-02-01.0");
+
+  // Confirm per-release settingOverrides propagate into getDeviceSettingDefs
+  const defs = getDeviceSettingDefs("midi", rel.schema);
+  assert.deepEqual(defs.map((d) => d.key).sort(), ["ptttip", "wpm"]);
+  assert.equal(defs.find((d) => d.key === "wpm").max, 50);
+
+  // Second call uses cache (no extra network fetch)
+  const hitCountBefore = hits.length;
+  await registry.resolveRelease("2026-12-17.0");
+  assert.equal(hits.length, hitCountBefore);
+});
+
+test("ReleaseRegistry falls back cleanly to bundled schema when offline or version unpublished", async () => {
+  const offlineFetch = async () => { throw new Error("network offline"); };
+  const registry = new ReleaseRegistry({ fetchImpl: offlineFetch });
+
+  const idx = await registry.loadIndex();
+  assert.equal(idx.source, "bundled");
+
+  const exact = await registry.resolveRelease("2026-12-17.0");
+  assert.equal(exact.source, "bundled");
+  assert.equal(exact.updateAvailable, false);
+
+  const fallback = await registry.resolveRelease("2026-11-01.0");
+  assert.equal(fallback.source, "bundled-fallback");
+  assert.equal(fallback.requestedVersion, "2026-11-01.0");
+  assert.equal(fallback.resolvedVersion, "2026-12-17.0");
+  assert.equal(fallback.updateAvailable, true);
+});

@@ -1,21 +1,22 @@
 /**
- * HaliKey Pro Serial CLI command emitter, diff calculator, and /dump + /show
- * parsers. Pure DOM-free module.
- *
- * Follows HaliKey Pro User's Guide Sections 9 and 10.3–10.7.
+ * HaliKey Pro / MIDI+ / MIDI Serial CLI command emitter, diff calculator,
+ * and /dump + /show parsers (including legacy pre-rewrite HaliKey MIDI detection).
+ * Pure DOM-free module.
  */
 
 import {
-  ALL_MAPPING_INPUTS,
   DIGITAL_INPUT_IDS,
   KNOB_INPUT_IDS,
   MESSAGE_SLOTS,
   PRESET_SCHEMA,
-  SETTING_DEFS,
   SETTING_MAP,
+  USB_PID_MIDI,
+  USB_PID_PRO,
   createFactoryConfig,
   formatActionLabel,
   formatSettingValue,
+  getDeviceMappingInputs,
+  getDeviceSettingDefs,
   labelForInput,
   validateMapping,
   validateSettingValue,
@@ -41,12 +42,10 @@ function formatNumber(n) {
   return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
 }
 
-/**
- * Emit the CLI command for a single setting key (excluding combined wpm/wordWpm
- * which is handled together by settingCommandFor).
- */
 export function commandForSetting(key, value, effectiveSettings = null) {
   switch (key) {
+    case "ptttip":
+      return `/ptttip ${formatBoolCommand(value)}`;
     case "mode":
       return `/mode ${value}`;
     case "wpm":
@@ -114,25 +113,27 @@ export function commandForMessage(slot, text) {
 
 /**
  * Compute structured differences between a partial preset and a current device
- * configuration (or factory defaults), along with the ordered CLI commands to
- * apply only the changed items.
+ * configuration (scoped to the target device's capabilities).
  */
-export function computeDiff(preset, currentConfig) {
+export function computeDiff(preset, currentConfig, releaseSchema = null) {
+  const deviceId = currentConfig?.device || preset?.device || "pro";
+  const deviceDefs = getDeviceSettingDefs(deviceId, releaseSchema);
+  const { all: deviceInputs } = getDeviceMappingInputs(deviceId, releaseSchema);
+
   const changes = [];
   const commands = [];
   const pSettings = preset?.settings || {};
-  const cSettings = currentConfig?.settings || createFactoryConfig().settings;
+  const cSettings = currentConfig?.settings || createFactoryConfig(deviceId, releaseSchema).settings;
 
-  // Handle wpm + wordWpm together since both map to /wpm.
+  const hasWordWpmDef = deviceDefs.some((d) => d.key === "wordWpm");
   const hasWpm = Object.prototype.hasOwnProperty.call(pSettings, "wpm");
-  const hasWordWpm = Object.prototype.hasOwnProperty.call(pSettings, "wordWpm");
+  const hasWordWpm = hasWordWpmDef && Object.prototype.hasOwnProperty.call(pSettings, "wordWpm");
   const targetCharWpm = hasWpm ? pSettings.wpm : cSettings.wpm;
-  const targetWordWpm = hasWordWpm ? pSettings.wordWpm : cSettings.wordWpm;
+  const targetWordWpm = hasWordWpm ? pSettings.wordWpm : (cSettings.wordWpm ?? null);
   const wpmChanged =
     (hasWpm && pSettings.wpm !== cSettings.wpm) ||
     (hasWordWpm && pSettings.wordWpm !== cSettings.wordWpm);
 
-  // Order wpmmin and wpmmax safely so neither transiently violates min < max.
   const hasMin = Object.prototype.hasOwnProperty.call(pSettings, "wpmmin");
   const hasMax = Object.prototype.hasOwnProperty.call(pSettings, "wpmmax");
   const minChanged = hasMin && pSettings.wpmmin !== cSettings.wpmmin;
@@ -141,9 +142,9 @@ export function computeDiff(preset, currentConfig) {
 
   const emitted = new Set();
 
-  const pushSettingChange = (key, customCmd = null) => {
-    const def = SETTING_MAP[key];
-    const cmd = customCmd ?? commandForSetting(key, pSettings[key], { ...cSettings, ...pSettings });
+  const pushSettingChange = (def) => {
+    const key = def.key;
+    const cmd = commandForSetting(key, pSettings[key], { ...cSettings, ...pSettings });
     changes.push({
       kind: "setting",
       key,
@@ -157,7 +158,7 @@ export function computeDiff(preset, currentConfig) {
     emitted.add(key);
   };
 
-  for (const def of SETTING_DEFS) {
+  for (const def of deviceDefs) {
     const key = def.key;
     if (emitted.has(key)) continue;
 
@@ -168,22 +169,22 @@ export function computeDiff(preset, currentConfig) {
         continue;
       }
       const combinedCmd =
-        targetWordWpm !== null && targetWordWpm !== undefined && targetWordWpm !== targetCharWpm
+        hasWordWpmDef && targetWordWpm !== null && targetWordWpm !== undefined && targetWordWpm !== targetCharWpm
           ? `/wpm ${targetCharWpm} ${targetWordWpm}`
           : `/wpm ${targetCharWpm}`;
       const beforeText =
-        cSettings.wordWpm !== null && cSettings.wordWpm !== undefined && cSettings.wordWpm !== cSettings.wpm
+        hasWordWpmDef && cSettings.wordWpm !== null && cSettings.wordWpm !== undefined && cSettings.wordWpm !== cSettings.wpm
           ? `${cSettings.wpm} / ${cSettings.wordWpm} WPM (Farnsworth)`
           : `${cSettings.wpm} WPM`;
       const afterText =
-        targetWordWpm !== null && targetWordWpm !== undefined && targetWordWpm !== targetCharWpm
+        hasWordWpmDef && targetWordWpm !== null && targetWordWpm !== undefined && targetWordWpm !== targetCharWpm
           ? `${targetCharWpm} / ${targetWordWpm} WPM (Farnsworth)`
           : `${targetCharWpm} WPM`;
       changes.push({
         kind: "setting",
         key: "wpm",
         category: "keyer",
-        label: "Speed & Farnsworth",
+        label: hasWordWpmDef ? "Speed & Farnsworth" : def.label,
         before: beforeText,
         after: afterText,
         command: combinedCmd,
@@ -195,20 +196,21 @@ export function computeDiff(preset, currentConfig) {
     }
 
     if (key === "wpmmin" && maxFirst) {
-      pushSettingChange("wpmmax");
-      pushSettingChange("wpmmin");
+      const maxDef = deviceDefs.find((d) => d.key === "wpmmax");
+      if (maxDef) pushSettingChange(maxDef);
+      pushSettingChange(def);
       continue;
     }
 
     if (!Object.prototype.hasOwnProperty.call(pSettings, key)) continue;
     if (valuesEqual(pSettings[key], cSettings[key])) continue;
-    pushSettingChange(key);
+    pushSettingChange(def);
   }
 
-  // Mappings
+  // Mappings (scoped to device)
   const pMappings = preset?.mappings || {};
-  const cMappings = currentConfig?.mappings || createFactoryConfig().mappings;
-  for (const inp of ALL_MAPPING_INPUTS) {
+  const cMappings = currentConfig?.mappings || createFactoryConfig(deviceId, releaseSchema).mappings;
+  for (const inp of deviceInputs) {
     if (!Object.prototype.hasOwnProperty.call(pMappings, inp.id)) continue;
     if (pMappings[inp.id] === cMappings[inp.id]) continue;
     const cmd = commandForMapping(inp.id, pMappings[inp.id]);
@@ -249,22 +251,26 @@ export function computeDiff(preset, currentConfig) {
 }
 
 /**
- * Serialize a preset or full config as a pasteable HaliKey Pro /dump script.
+ * Serialize a preset or full config as a pasteable HaliKey /dump script.
  */
-export function serializeDumpScript(preset, { includeSave = false, includeHeader = false } = {}) {
+export function serializeDumpScript(preset, { includeSave = false, includeHeader = false, deviceId = null, releaseSchema = null } = {}) {
+  const dev = deviceId || preset?.device || "pro";
+  const deviceDefs = getDeviceSettingDefs(dev, releaseSchema);
+  const { all: deviceInputs } = getDeviceMappingInputs(dev, releaseSchema);
   const lines = [];
   if (includeHeader && preset?.name) {
-    lines.push(`# HaliKey Pro preset: ${preset.name}`);
+    lines.push(`# HaliKey preset (${dev}): ${preset.name}`);
   }
   const s = preset?.settings || {};
+  const hasWordWpmDef = deviceDefs.some((d) => d.key === "wordWpm");
   const hasWpm = Object.prototype.hasOwnProperty.call(s, "wpm");
-  const hasWordWpm = Object.prototype.hasOwnProperty.call(s, "wordWpm");
+  const hasWordWpm = hasWordWpmDef && Object.prototype.hasOwnProperty.call(s, "wordWpm");
   const hasMin = Object.prototype.hasOwnProperty.call(s, "wpmmin");
   const hasMax = Object.prototype.hasOwnProperty.call(s, "wpmmax");
   const maxFirst = hasMin && hasMax && s.wpmmax > SETTING_MAP.wpmmax.default;
 
   const emitted = new Set();
-  for (const def of SETTING_DEFS) {
+  for (const def of deviceDefs) {
     const k = def.key;
     if (emitted.has(k)) continue;
     if (k === "wpm" || k === "wordWpm") {
@@ -272,7 +278,7 @@ export function serializeDumpScript(preset, { includeSave = false, includeHeader
         const charWpm = hasWpm ? s.wpm : SETTING_MAP.wpm.default;
         const wordWpm = hasWordWpm ? s.wordWpm : null;
         lines.push(
-          wordWpm !== null && wordWpm !== undefined && wordWpm !== charWpm
+          hasWordWpmDef && wordWpm !== null && wordWpm !== undefined && wordWpm !== charWpm
             ? `/wpm ${charWpm} ${wordWpm}`
             : `/wpm ${charWpm}`
         );
@@ -294,7 +300,7 @@ export function serializeDumpScript(preset, { includeSave = false, includeHeader
     }
   }
 
-  for (const inp of ALL_MAPPING_INPUTS) {
+  for (const inp of deviceInputs) {
     if (preset?.mappings && Object.prototype.hasOwnProperty.call(preset.mappings, inp.id)) {
       lines.push(commandForMapping(inp.id, preset.mappings[inp.id]));
     }
@@ -313,22 +319,20 @@ export function serializeDumpScript(preset, { includeSave = false, includeHeader
 }
 
 /**
- * Parse /dump output (or a hand-written list of HaliKey Pro slash commands)
- * into a preset object, plus any unrecognized lines / parsed device ID.
+ * Parse /dump output into a preset object plus inferred device model hints.
  */
-export function parseDumpText(text, { name = "Imported /dump", description = "Imported from HaliKey Pro /dump output." } = {}) {
+export function parseDumpText(text, { name = "Imported /dump", description = "Imported from HaliKey /dump output.", deviceId = null } = {}) {
   const settings = {};
   const mappings = {};
   const messages = {};
   const warnings = [];
-  let deviceId = null;
+  let parsedDeviceId = null;
   let recognizedCount = 0;
 
   const lines = String(text ?? "").split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     let line = lines[i].trim();
     if (!line || line.startsWith("#")) continue;
-    // Strip common serial prompt prefixes like "> " if pasted from a terminal.
     line = line.replace(/^[>$]\s*/, "");
     if (!line.startsWith("/")) continue;
 
@@ -336,13 +340,11 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
     const cmd = (firstSpace === -1 ? line : line.slice(0, firstSpace)).toLowerCase();
     const rest = firstSpace === -1 ? "" : line.slice(firstSpace).trim();
     const args = rest ? rest.split(/\s+/) : [];
-
     const warn = (msg) => warnings.push(`Line ${i + 1}: ${msg}`);
 
     switch (cmd) {
       case "/mode": {
-        const val = (args[0] || "").toLowerCase();
-        const res = validateSettingValue("mode", val);
+        const res = validateSettingValue("mode", (args[0] || "").toLowerCase());
         if (res.ok) { settings.mode = res.value; recognizedCount++; }
         else warn(res.error);
         break;
@@ -402,6 +404,7 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
         else warn(res.error);
         break;
       }
+      case "/ptttip":
       case "/swap":
       case "/amemory":
       case "/interrupt":
@@ -419,12 +422,12 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
       }
       case "/map": {
         if (args.length === 1 && args[0].toLowerCase() === "defaults") {
-          for (const inp of ALL_MAPPING_INPUTS) mappings[inp.id] = inp.defaultAction;
+          const { all } = getDeviceMappingInputs(deviceId || "pro");
+          for (const inp of all) mappings[inp.id] = inp.defaultAction;
           recognizedCount++;
           break;
         }
         if (args.length < 2) { warn("Expected input and action for /map."); break; }
-        // Accept accidental plural alias "paddles-sleeve" -> "paddle-sleeve" gracefully.
         const rawInput = args[0].toLowerCase().replace(/^paddles-/, "paddle-");
         const act = args[1].toLowerCase();
         const res = validateMapping(rawInput, act);
@@ -446,56 +449,85 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
         break;
       }
       case "/id": {
-        if (args[0]) deviceId = args[0].toUpperCase();
+        if (args[0]) parsedDeviceId = args[0].toUpperCase();
         break;
       }
       case "/save":
       case "/dump":
       case "/show":
       case "/help":
-        // Ignored control commands inside pasted scripts
         break;
       default:
         warn(`Unrecognized command "${cmd}".`);
     }
   }
 
+  // Infer device model if not explicitly provided
+  let inferredDevice = deviceId;
+  if (!inferredDevice) {
+    if (
+      Object.prototype.hasOwnProperty.call(settings, "mode") ||
+      Object.prototype.hasOwnProperty.call(settings, "tone") ||
+      Object.prototype.hasOwnProperty.call(mappings, "ptt-tip") ||
+      Object.prototype.hasOwnProperty.call(mappings, "button-1")
+    ) {
+      inferredDevice = "pro";
+    } else if (Object.prototype.hasOwnProperty.call(settings, "ptttip")) {
+      inferredDevice = "midi";
+    } else if (Object.prototype.hasOwnProperty.call(mappings, "paddle-sleeve")) {
+      inferredDevice = "midi-plus";
+    } else {
+      inferredDevice = "pro";
+    }
+  }
+
   return {
     preset: {
       schema: PRESET_SCHEMA,
+      device: inferredDevice,
       name,
       description,
       settings,
       mappings,
       messages,
     },
-    deviceId,
+    inferredDevice,
+    deviceId: parsedDeviceId,
     recognizedCount,
     warnings,
   };
 }
 
 /**
- * Best-effort parser for /show output to extract device identity, versions,
- * and disabled-at-boot inputs.
+ * Parse /show output to detect hardware model (pro, midi-plus, midi),
+ * firmware version, legacy pre-rewrite MIDI firmware, device ID, and
+ * boot-disabled inputs.
  */
-export function parseShowText(text) {
+export function parseShowText(text, { usbPid = null, dumpParsed = null } = {}) {
   const raw = String(text ?? "");
   const info = {
     raw,
+    deviceModel: null, // "pro" | "midi-plus" | "midi"
+    legacyFirmware: false,
     firmware: null,
     hardware: null,
     deviceId: null,
     built: null,
     hash: null,
     disabledInputs: [],
+    legacySettings: null,
   };
 
-  // Matches both "HaliKey Pro firmware 2026-12-17.0" (real first line) and "Firmware: ..."
-  const headerFwMatch = raw.match(/HaliKey\s+(?:Pro|MIDI)\s+firmware\s+([^\r\n]+)/i);
+  // Match "HaliKey Pro firmware 2026-12-17.0", "HaliKey MIDI+ firmware ...", "HaliKey MIDI firmware ..."
+  const headerFwMatch = raw.match(/HaliKey\s+(Pro|MIDI\+|MIDI)\s+firmware\s+([^\r\n]+)/i);
   const fwMatch = raw.match(/(?:firmware|fw)\s*(?:version)?\s*[:=]\s*([^\r\n]+)/i);
-  if (headerFwMatch) info.firmware = headerFwMatch[1].trim();
-  else if (fwMatch) info.firmware = fwMatch[1].trim();
+  if (headerFwMatch) {
+    const modelTok = headerFwMatch[1].toLowerCase();
+    info.deviceModel = modelTok === "pro" ? "pro" : modelTok === "midi+" ? "midi-plus" : "midi";
+    info.firmware = headerFwMatch[2].trim();
+  } else if (fwMatch) {
+    info.firmware = fwMatch[1].trim();
+  }
 
   const hwMatch = raw.match(/(?:hardware|hw|board)\s*(?:version|rev)?\s*[:=]\s*([^\r\n]+)/i);
   if (hwMatch) info.hardware = hwMatch[1].trim();
@@ -503,10 +535,38 @@ export function parseShowText(text) {
   const idMatch = raw.match(/(?:device\s*id|id)\s*[:=]\s*([A-Za-z0-9]{4})/i);
   if (idMatch) info.deviceId = idMatch[1].toUpperCase();
 
+  // Detect pre-rewrite original HaliKey MIDI firmware:
+  // "Built: Jun 23 2026 14:31:22  Hash: 4841597"
   const builtMatch = raw.match(/Built\s*:\s*([^\r\n]+?)(?:\s+Hash\s*:\s*([A-Fa-f0-9]+))?$/im);
   if (builtMatch) {
     info.built = builtMatch[1].trim();
     if (builtMatch[2]) info.hash = builtMatch[2].trim();
+    if (!info.firmware) {
+      info.legacyFirmware = true;
+      info.firmware = `legacy (${info.built})`;
+      info.deviceModel = "midi";
+      // Parse legacy key/value flags if present
+      const legacy = {};
+      for (const [label, key] of [["LEDs", "led"], ["Timing", "timing"], ["PTT", "ptttip"]]) {
+        const m = raw.match(new RegExp(`^\\s*${label}\\s*:\\s*(On|Off)`, "im"));
+        if (m) legacy[key] = m[1].toLowerCase() === "on";
+      }
+      if (Object.keys(legacy).length > 0) info.legacySettings = legacy;
+    }
+  }
+
+  // Refine midi vs midi-plus using Hardware line or /dump clues
+  if (!info.deviceModel) {
+    if (usbPid === USB_PID_PRO) info.deviceModel = "pro";
+    else if (usbPid === USB_PID_MIDI) info.deviceModel = "midi";
+  }
+  if (info.deviceModel === "midi") {
+    const hwSaysPlus = info.hardware && /midi\+/i.test(info.hardware);
+    const dumpHasSleeve = Boolean(dumpParsed?.preset?.mappings && Object.prototype.hasOwnProperty.call(dumpParsed.preset.mappings, "paddle-sleeve"));
+    const dumpHasPttTip = Boolean(dumpParsed?.preset?.settings && Object.prototype.hasOwnProperty.call(dumpParsed.preset.settings, "ptttip"));
+    if (hwSaysPlus || (dumpHasSleeve && !dumpHasPttTip)) {
+      info.deviceModel = "midi-plus";
+    }
   }
 
   const disabledMatch = raw.match(/inputs?\s+disabled\s*:\s*([^\r\n]+)/i);

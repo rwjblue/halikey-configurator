@@ -6,7 +6,7 @@ This document describes what is already wired up to talk to a real **HaliKey Pro
 
 | Subsystem | Current State | File(s) |
 | --- | --- | --- |
-| USB WebSerial transport | **Implemented** (`VID 0x2E8A / PID 0x10CD` filter, 115200 baud, sequential command queue, idle-timeout framing, echo stripping) — **untested on physical hardware** | [src/transport.js](../src/transport.js) |
+| USB WebSerial transport | **Implemented** (`VID 0x2E8A`, `PID 0x10CD` Pro & `PID 0x10CC` MIDI/MIDI+ filter, 115200 baud, sequential command queue, idle-timeout framing, echo stripping) — **untested on physical hardware** | [src/transport.js](../src/transport.js) |
 | Virtual HaliKey Pro transport | **Implemented & tested** — in-browser behavioral simulator speaking the same `/command` interface so the UI can be exercised without hardware | [src/transport.js](../src/transport.js), [src/sim/virtual_device.js](../src/sim/virtual_device.js) |
 | `/dump` parser & emitter | **Implemented from User Guide** — needs golden transcript from real firmware | [src/cli_protocol.js](../src/cli_protocol.js) |
 | `/show` parser | **Best-effort regexes** — exact formatting of firmware/hardware/disabled-inputs lines needs verification on real firmware | [src/cli_protocol.js](../src/cli_protocol.js) |
@@ -31,7 +31,7 @@ Record the exact raw output (including prompts, blank lines, and line endings) f
 
 Also capture:
 
-1. **USB descriptor check:** Confirm Vendor ID (`0x2E8A`), Product ID (`0x10CD`), USB product string (`HaliKey Pro-XXXX`), and whether multiple CDC interfaces appear.
+1. **USB descriptor check:** Confirm Vendor ID (`0x2E8A`), Product ID (`0x10CD` for Pro, `0x10CC` for MIDI/MIDI+), USB product string (`HaliKey Pro-XXXX` / `HaliKey MIDI-XXXX`), and whether multiple CDC interfaces appear.
 2. **Initial connect behavior:** Does opening the serial port emit a banner or prompt? Does the device echo typed characters back? Are line endings `\r\n` or `\n`?
 3. **Error response format:** Send an intentionally invalid command (e.g. `/wpm 999`, `/map paddle-tip bogus`, `/unknown`) and record the exact error text so `WebSerialTransport.applyCommands()` can detect and surface firmware rejections instead of assuming every command succeeded.
 

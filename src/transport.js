@@ -1,13 +1,15 @@
 /**
- * Device transport layer for HaliKey Pro:
- * - WebSerialTransport: real USB CDC serial connection (VID 0x2E8A, PID 0x10CD)
- * - VirtualTransport: connects directly to the in-browser VirtualHaliKeyPro
+ * Device transport layer for HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI:
+ * - WebSerialTransport: real USB CDC serial connection (VID 0x2E8A, PID 0x10CD & 0x10CC)
+ * - VirtualTransport: connects directly to the in-browser VirtualHaliKey simulator
  */
 
 import {
+  USB_PID_MIDI,
   USB_PID_PRO,
   USB_VID,
   createFactoryConfig,
+  getDeviceProfile,
   resolveEffectiveConfig,
 } from "./model.js";
 import { parseDumpText, parseShowText } from "./cli_protocol.js";
@@ -21,7 +23,6 @@ function stripEcho(command, response) {
   if (lines.length > 0 && lines[0].trim().toLowerCase() === command.trim().toLowerCase()) {
     lines.shift();
   }
-  // Remove trailing bare prompt lines if firmware emits "> " or similar.
   while (lines.length > 0 && /^[>$]\s*$/.test(lines[lines.length - 1])) {
     lines.pop();
   }
@@ -41,10 +42,6 @@ const ERROR_PATTERNS = [
   /^\s*usage\s*:/im,
 ];
 
-/**
- * Best-effort detector for CLI error lines returned by HaliKey Pro firmware.
- * Returns the first matching error line, or null if the response looks OK.
- */
 export function detectCommandError(response) {
   const text = String(response ?? "").trim();
   if (!text) return null;
@@ -74,6 +71,7 @@ class BaseTransport {
     this.kind = kind;
     this.connected = false;
     this.label = "";
+    this.usbPid = null;
     this._logListeners = new Set();
     this._disconnectListeners = new Set();
     this._queue = Promise.resolve();
@@ -111,23 +109,54 @@ class BaseTransport {
     return run;
   }
 
-  async readDeviceState() {
+  async readDeviceState(releaseRegistry = null) {
     const rawShow = await this.sendCommand("/show", { idleMs: 220, maxWaitMs: 2000 });
-    const rawDump = await this.sendCommand("/dump", { idleMs: 240, maxWaitMs: 2500 });
-    const showInfo = parseShowText(rawShow);
-    const parsedDump = parseDumpText(rawDump);
-    const config = resolveEffectiveConfig(parsedDump.preset, createFactoryConfig());
+    const preliminaryShow = parseShowText(rawShow, { usbPid: this.usbPid });
+
+    let rawDump = "";
+    let parsedDump = null;
+    if (!preliminaryShow.legacyFirmware) {
+      rawDump = await this.sendCommand("/dump", { idleMs: 240, maxWaitMs: 2500 });
+      parsedDump = parseDumpText(rawDump);
+    }
+
+    const showInfo = parseShowText(rawShow, { usbPid: this.usbPid, dumpParsed: parsedDump });
+    const deviceModel = showInfo.deviceModel || parsedDump?.inferredDevice || "pro";
+    const firmwareVersion = showInfo.firmware || null;
+
+    let releaseEntry = null;
+    if (releaseRegistry) {
+      releaseEntry = await releaseRegistry.resolveRelease(firmwareVersion, {
+        legacy: showInfo.legacyFirmware,
+      });
+    }
+    const releaseSchema = releaseEntry?.schema || null;
+
+    let config;
+    if (showInfo.legacyFirmware) {
+      config = createFactoryConfig("midi", releaseSchema);
+      if (showInfo.legacySettings) {
+        Object.assign(config.settings, showInfo.legacySettings);
+      }
+    } else {
+      const presetWithDevice = { ...parsedDump.preset, device: deviceModel };
+      config = resolveEffectiveConfig(presetWithDevice, createFactoryConfig(deviceModel, releaseSchema), releaseSchema);
+    }
+
     return {
+      deviceModel,
+      firmwareVersion,
+      releaseEntry,
       config,
       showInfo,
       rawShow,
       rawDump,
-      warnings: parsedDump.warnings,
-      recognizedCount: parsedDump.recognizedCount,
+      warnings: parsedDump?.warnings || [],
+      recognizedCount: parsedDump?.recognizedCount || 0,
     };
   }
 
-  async applyCommands(commands, { save = true, onProgress = null } = {}) {
+  async applyCommands(commands, { save = true, onProgress = null, releaseRegistry = null } = {}) {
     const results = [];
     const total = commands.length + (save ? 1 : 0);
 
@@ -159,7 +188,7 @@ class BaseTransport {
       }
     }
 
-    const readback = await this.readDeviceState();
+    const readback = await this.readDeviceState(releaseRegistry);
     return { results, readback };
   }
 }
@@ -186,22 +215,28 @@ export class WebSerialTransport extends BaseTransport {
     }
     const options = showAllPorts
       ? {}
-      : { filters: [{ usbVendorId: USB_VID, usbProductId: USB_PID_PRO }] };
+      : {
+          filters: [
+            { usbVendorId: USB_VID, usbProductId: USB_PID_PRO },
+            { usbVendorId: USB_VID, usbProductId: USB_PID_MIDI },
+          ],
+        };
     const port = await navigator.serial.requestPort(options);
     await port.open({ baudRate: 115200 });
     this.port = port;
     this.connected = true;
     const info = port.getInfo ? port.getInfo() : {};
+    this.usbPid = info.usbProductId || null;
     const vid = info.usbVendorId ? `0x${info.usbVendorId.toString(16).toUpperCase()}` : "";
     const pid = info.usbProductId ? `0x${info.usbProductId.toString(16).toUpperCase()}` : "";
-    this.label = vid && pid ? `HaliKey Pro USB (${vid}:${pid})` : "HaliKey Pro (USB Serial)";
+    const modelGuess = this.usbPid === USB_PID_PRO ? "HaliKey Pro" : this.usbPid === USB_PID_MIDI ? "HaliKey MIDI" : "HaliKey";
+    this.label = vid && pid ? `${modelGuess} USB (${vid}:${pid})` : `${modelGuess} (USB Serial)`;
 
     this.writer = port.writable.getWriter();
     this.reader = port.readable.getReader();
     port.addEventListener?.("disconnect", this._onPortDisconnect);
     this._readLoopPromise = this._readLoop();
     this._emitLog("sys", `Connected to ${this.label}`);
-    // Brief settle window in case opening CDC emits a welcome banner
     await sleep(120);
     this._rxBuffer = "";
   }
@@ -272,25 +307,28 @@ export class VirtualTransport extends BaseTransport {
 
   async connect() {
     this.connected = true;
-    this.label = `Virtual HaliKey Pro-${this.device.deviceId}`;
+    const profile = getDeviceProfile(this.device.deviceModel);
+    this.usbPid = profile.usbPid;
+    this.label = `Virtual ${profile.name}-${this.device.deviceId}`;
     this._emitLog("sys", `Connected to ${this.label} (in-browser simulator)`);
   }
 
   sendCommand(command) {
     return this._enqueue(async () => {
-      if (!this.connected) throw new Error("Virtual HaliKey Pro is not connected.");
+      if (!this.connected) throw new Error("Virtual HaliKey is not connected.");
       const clean = String(command).trim();
       this._emitLog("tx", clean);
       await sleep(20);
       const response = this.device.execCommand(clean, performance.now());
-      this.label = `Virtual HaliKey Pro-${this.device.deviceId}`;
+      const profile = getDeviceProfile(this.device.deviceModel);
+      this.label = `Virtual ${profile.name}-${this.device.deviceId}`;
       if (response) this._emitLog("rx", response);
       return response;
     });
   }
 
   async disconnect() {
-    this._emitLog("sys", "Disconnected from Virtual HaliKey Pro.");
+    this._emitLog("sys", `Disconnected from ${this.label || "Virtual HaliKey"}.`);
     this._emitDisconnect("Disconnected by user.");
   }
 }
