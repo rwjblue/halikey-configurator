@@ -72,6 +72,8 @@ export function initConfigurator({ virtualDevice, audioEngine, onSwitchView, onC
   let deviceConfig = null;
   let deviceShowInfo = null;
   let rawShowText = "";
+  let rawDumpText = "";
+  let parseWarnings = [];
   let busy = false;
   let focusedInputId = null;
 
@@ -665,6 +667,20 @@ export function initConfigurator({ virtualDevice, audioEngine, onSwitchView, onC
       infoStrip.hidden = true;
     }
 
+    const warnBox = $("device-parse-warnings");
+    if (connected && parseWarnings.length > 0) {
+      warnBox.hidden = false;
+      warnBox.innerHTML = "";
+      const strong = document.createElement("strong");
+      strong.textContent = `Some /dump lines were not recognized (${parseWarnings.length})`;
+      const p = document.createElement("div");
+      p.textContent = parseWarnings.slice(0, 5).join(" · ") + (parseWarnings.length > 5 ? ` (+${parseWarnings.length - 5} more)` : "") +
+        " — Click \"Copy bench transcript\" above so we can update the parser for this firmware version.";
+      warnBox.append(strong, p);
+    } else {
+      warnBox.hidden = true;
+    }
+
     onConnectionChange?.({
       connected,
       kind: transport?.kind ?? "offline",
@@ -705,6 +721,8 @@ export function initConfigurator({ virtualDevice, audioEngine, onSwitchView, onC
         deviceConfig = null;
         deviceShowInfo = null;
         rawShowText = "";
+        rawDumpText = "";
+        parseWarnings = [];
         setConnStatus(reason || "Disconnected.");
         render();
       });
@@ -713,7 +731,9 @@ export function initConfigurator({ virtualDevice, audioEngine, onSwitchView, onC
       deviceConfig = state.config;
       deviceShowInfo = state.showInfo;
       rawShowText = state.rawShow;
-      const warnSuffix = state.warnings.length ? ` (${state.warnings.length} parse notes in console)` : "";
+      rawDumpText = state.rawDump;
+      parseWarnings = state.warnings;
+      const warnSuffix = state.warnings.length ? ` (${state.warnings.length} unrecognized /dump lines — see notice above)` : "";
       setConnStatus(`Connected to ${transport.label} · read ${state.recognizedCount} command entries.${warnSuffix}`);
 
       // Offer FT-891-style choice if user already edited a draft, else load directly
@@ -777,6 +797,8 @@ export function initConfigurator({ virtualDevice, audioEngine, onSwitchView, onC
       deviceConfig = state.config;
       deviceShowInfo = state.showInfo;
       rawShowText = state.rawShow;
+      rawDumpText = state.rawDump;
+      parseWarnings = state.warnings;
       setConnStatus(`Refreshed from ${transport.label}.`);
       render();
     } catch (err) {
@@ -804,6 +826,36 @@ export function initConfigurator({ virtualDevice, audioEngine, onSwitchView, onC
       setConnStatus("Copied full /show output to clipboard (ready to paste for Halibut Electronics support).");
     } catch {
       setConnStatus("", "Clipboard copy failed — open Serial Console to copy /show output.");
+    }
+  });
+
+  $("btn-copy-transcript").addEventListener("click", async () => {
+    if (!transport?.connected) return;
+    const sections = [
+      `# HaliKey Pro Bench Transcript (${transport.label})`,
+      "",
+      "## /show",
+      "```text",
+      rawShowText || "(empty)",
+      "```",
+      "",
+      "## /dump",
+      "```text",
+      rawDumpText || "(empty)",
+      "```",
+    ];
+    if (parseWarnings.length > 0) {
+      sections.push("", "## Parser Warnings", ...parseWarnings.map((w) => `- ${w}`));
+    }
+    const consoleText = $("console-log").textContent.trim();
+    if (consoleText) {
+      sections.push("", "## Serial Console Log", "```text", consoleText, "```");
+    }
+    try {
+      await navigator.clipboard.writeText(sections.join("\n"));
+      setConnStatus("Copied bench transcript (/show, /dump, and serial log) to clipboard.");
+    } catch {
+      setConnStatus("", "Clipboard copy failed — open Serial Console to copy manually.");
     }
   });
 
@@ -839,11 +891,25 @@ export function initConfigurator({ virtualDevice, audioEngine, onSwitchView, onC
       deviceConfig = readback.config;
       deviceShowInfo = readback.showInfo;
       rawShowText = readback.rawShow;
+      rawDumpText = readback.rawDump;
+      parseWarnings = readback.warnings;
       $("diff-review-panel").hidden = true;
       setConnStatus(`Applied ${commands.length} command${commands.length === 1 ? "" : "s"}${save ? " and saved to flash" : ""}. Verified via /dump read-back.`);
       render();
     } catch (err) {
-      setConnStatus("", `Write interrupted: ${err.message}`);
+      setConnStatus("", `Write stopped: ${err.message}`);
+      // Refresh device state so UI reflects any partial commands sent before the error
+      if (transport?.connected) {
+        try {
+          const state = await transport.readDeviceState();
+          deviceConfig = state.config;
+          deviceShowInfo = state.showInfo;
+          rawShowText = state.rawShow;
+          rawDumpText = state.rawDump;
+          parseWarnings = state.warnings;
+          render();
+        } catch {}
+      }
     } finally {
       busy = false;
       $("btn-write-device").disabled = false;
@@ -1081,20 +1147,38 @@ export function initConfigurator({ virtualDevice, audioEngine, onSwitchView, onC
 
   $("btn-device-reboot").addEventListener("click", async () => {
     if (!transport?.connected || busy) return;
-    const resp = await transport.sendCommand("/reboot");
-    setConnStatus(resp || "Sent /reboot.");
+    if (transport.kind === "webserial") {
+      transport.expectDisconnect("HaliKey Pro is rebooting — click Connect over USB once it finishes starting up.");
+    }
+    try {
+      const resp = await transport.sendCommand("/reboot");
+      if (transport?.connected) setConnStatus(resp || "Sent /reboot.");
+    } catch {
+      // Expected if USB CDC disconnects immediately during reboot
+    }
   });
 
   $("btn-device-wipe").addEventListener("click", async () => {
     if (!transport?.connected || busy) return;
     if (!window.confirm("Factory reset (/wipe) erases all settings and messages on the connected HaliKey Pro. Continue?")) return;
-    await transport.sendCommand("/wipe");
-    const state = await transport.readDeviceState();
-    deviceConfig = state.config;
-    deviceShowInfo = state.showInfo;
-    rawShowText = state.rawShow;
-    setConnStatus("Factory defaults restored via /wipe.");
-    render();
+    if (transport.kind === "webserial") {
+      transport.expectDisconnect("Factory reset sent (/wipe). HaliKey Pro is rebooting — reconnect over USB once it finishes starting up.");
+    }
+    try {
+      await transport.sendCommand("/wipe");
+      if (transport?.connected) {
+        const state = await transport.readDeviceState();
+        deviceConfig = state.config;
+        deviceShowInfo = state.showInfo;
+        rawShowText = state.rawShow;
+        rawDumpText = state.rawDump;
+        parseWarnings = state.warnings;
+        setConnStatus("Factory defaults restored via /wipe.");
+        render();
+      }
+    } catch {
+      // Expected if USB CDC disconnects immediately during /wipe reboot
+    }
   });
 
   // Try draft directly in Simulator

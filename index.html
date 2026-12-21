@@ -127,6 +127,7 @@
             <button type="button" class="btn btn-secondary" id="btn-device-read">Read again</button>
             <button type="button" class="btn btn-secondary" id="btn-device-save">Save now (<code>/save</code>)</button>
             <button type="button" class="btn btn-ghost" id="btn-copy-show">Copy <code>/show</code></button>
+            <button type="button" class="btn btn-ghost" id="btn-copy-transcript" title="Copy raw /show, /dump, and serial log for bench diagnostics">Copy bench transcript</button>
             <button type="button" class="btn btn-ghost" id="btn-device-disconnect">Disconnect</button>
           </div>
         </div>
@@ -140,6 +141,7 @@
         </div>
 
         <div id="device-info-strip" class="device-info-strip" hidden></div>
+        <div id="device-parse-warnings" class="alert alert-warning" hidden></div>
         <p id="conn-status" class="status-msg" role="status"></p>
         <p id="conn-error" class="error-msg" role="alert"></p>
 

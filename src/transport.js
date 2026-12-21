@@ -32,6 +32,43 @@ export function isWebSerialSupported() {
   return typeof navigator !== "undefined" && Boolean(navigator.serial);
 }
 
+const ERROR_PATTERNS = [
+  /^\s*error\b/im,
+  /\bunknown command\b/i,
+  /\binvalid\b/i,
+  /\bout of range\b/i,
+  /\bmust be\b/i,
+  /^\s*usage\s*:/im,
+];
+
+/**
+ * Best-effort detector for CLI error lines returned by HaliKey Pro firmware.
+ * Returns the first matching error line, or null if the response looks OK.
+ */
+export function detectCommandError(response) {
+  const text = String(response ?? "").trim();
+  if (!text) return null;
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (ERROR_PATTERNS.some((re) => re.test(trimmed))) {
+      return trimmed;
+    }
+  }
+  return null;
+}
+
+export class CommandApplyError extends Error {
+  constructor(message, { command, response, appliedCount, totalCount }) {
+    super(message);
+    this.name = "CommandApplyError";
+    this.command = command;
+    this.response = response;
+    this.appliedCount = appliedCount;
+    this.totalCount = totalCount;
+  }
+}
+
 class BaseTransport {
   constructor(kind) {
     this.kind = kind;
@@ -40,6 +77,7 @@ class BaseTransport {
     this._logListeners = new Set();
     this._disconnectListeners = new Set();
     this._queue = Promise.resolve();
+    this._expectedDisconnectReason = null;
   }
 
   onLog(fn) {
@@ -52,13 +90,19 @@ class BaseTransport {
     return () => this._disconnectListeners.delete(fn);
   }
 
+  expectDisconnect(reason) {
+    this._expectedDisconnectReason = reason;
+  }
+
   _emitLog(dir, text) {
     for (const fn of this._logListeners) fn({ time: Date.now(), dir, text });
   }
 
   _emitDisconnect(reason = "") {
     this.connected = false;
-    for (const fn of this._disconnectListeners) fn(reason);
+    const effectiveReason = this._expectedDisconnectReason || reason;
+    this._expectedDisconnectReason = null;
+    for (const fn of this._disconnectListeners) fn(effectiveReason);
   }
 
   _enqueue(task) {
@@ -85,14 +129,36 @@ class BaseTransport {
 
   async applyCommands(commands, { save = true, onProgress = null } = {}) {
     const results = [];
-    const list = [...commands];
-    if (save) list.push("/save");
-    for (let i = 0; i < list.length; i++) {
-      const cmd = list[i];
-      if (onProgress) onProgress({ index: i, total: list.length, command: cmd });
+    const total = commands.length + (save ? 1 : 0);
+
+    for (let i = 0; i < commands.length; i++) {
+      const cmd = commands[i];
+      if (onProgress) onProgress({ index: i, total, command: cmd });
       const response = await this.sendCommand(cmd, { idleMs: 140, maxWaitMs: 1500 });
       results.push({ command: cmd, response });
+      const errLine = detectCommandError(response);
+      if (errLine) {
+        this._emitLog("sys", `Stopped before /save — device rejected "${cmd}": ${errLine}`);
+        throw new CommandApplyError(
+          `Device rejected "${cmd}": ${errLine}. Stopped before /save (${i} of ${commands.length} commands sent).`,
+          { command: cmd, response, appliedCount: i, totalCount: commands.length }
+        );
+      }
     }
+
+    if (save) {
+      if (onProgress) onProgress({ index: commands.length, total, command: "/save" });
+      const response = await this.sendCommand("/save", { idleMs: 180, maxWaitMs: 1800 });
+      results.push({ command: "/save", response });
+      const errLine = detectCommandError(response);
+      if (errLine) {
+        throw new CommandApplyError(
+          `Settings were sent, but /save returned an error: ${errLine}`,
+          { command: "/save", response, appliedCount: commands.length, totalCount: commands.length }
+        );
+      }
+    }
+
     const readback = await this.readDeviceState();
     return { results, readback };
   }
