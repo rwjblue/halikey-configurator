@@ -13,6 +13,9 @@ const $ = (id) => document.getElementById(id);
 // Setting window.HALIKEY_CONFIG_BRANDING = { official: true } hides the
 // unofficial community notice when hosted officially by Halibut Electronics.
 const branding = globalThis.HALIKEY_CONFIG_BRANDING || {};
+if (branding.repoUrl) {
+  $("header-repo-link").href = branding.repoUrl;
+}
 if (branding.official) {
   $("unofficial-badge").hidden = true;
   $("unofficial-banner").hidden = true;

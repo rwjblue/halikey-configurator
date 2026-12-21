@@ -252,6 +252,8 @@ a:hover { text-decoration: underline; }
 }
 
 .btn-icon {
+  display: inline-flex;
+  align-items: center;
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -259,8 +261,9 @@ a:hover { text-decoration: underline; }
   padding: 6px 12px;
   font: 600 0.82rem var(--font-sans);
   cursor: pointer;
+  text-decoration: none;
 }
-.btn-icon:hover { background: rgba(255, 255, 255, 0.2); }
+.btn-icon:hover { background: rgba(255, 255, 255, 0.2); text-decoration: none; color: #fff; }
 
 /* Layout Shell */
 .app-shell {
