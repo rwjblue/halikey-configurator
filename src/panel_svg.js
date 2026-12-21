@@ -61,7 +61,7 @@ export function createHardwarePanel(container, { mode = "configurator", onSelect
   topSvg.append(el(doc, "text", { x: 96, y: 102, fill: "#cbd5e1", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "electronics.halibut.com"));
 
   // Halibut fish-and-bubbles ASCII/vector motif on lower-left
-  const fishGroup = el(doc, "g", { fill: "#d8e3f2", "font-family": "var(--font-mono)", "font-size": 13, "font-weight": 700 });
+  const fishGroup = el(doc, "g", { fill: "#d8e3f2", "font-family": "var(--font-mono)", "font-size": 13, "font-weight": 700, style: "font-variant-ligatures: none;" });
   fishGroup.append(el(doc, "text", { x: 52, y: 140 }, "o"));
   fishGroup.append(el(doc, "text", { x: 64, y: 148 }, "o"));
   fishGroup.append(el(doc, "text", { x: 58, y: 162 }, "o"));

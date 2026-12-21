@@ -12,6 +12,7 @@ The app is intentionally **zero-build and 100% static**:
 
 ```text
 index.html
+assets/
 styles/app.css
 src/
 schemas/halikey-pro-preset-v1.json
