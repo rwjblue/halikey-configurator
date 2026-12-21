@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Run unit tests with Node's built-in test runner"
+set -euo pipefail
+
+node --test tests/*.test.mjs

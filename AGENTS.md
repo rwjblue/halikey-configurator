@@ -11,5 +11,7 @@ Zero-build static web application (HTML, CSS, native ES modules) for configuring
 
 ## Commands
 
+- `mise run check` — run JS syntax checks (`lint`) and Node unit tests (`test`).
 - `mise run test` — run all Node unit tests (`node --test tests/*.test.mjs`).
 - `mise run serve` — serve locally at `http://127.0.0.1:4173`.
+- `mise run stage` — stage the static deployment files into `_site/`.

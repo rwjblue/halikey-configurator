@@ -6,14 +6,16 @@ on:
   pull_request:
 
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
+    env:
+      MISE_AUTO_INSTALL: "false"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          node-version: 22
-      - name: Syntax check
-        run: for f in src/*.js src/sim/*.js scripts/*.mjs; do node --check "$f"; done
-      - name: Run unit tests
-        run: node --test tests/*.test.mjs
+          persist-credentials: false
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3
+        with:
+          version: 2026.12.2
+          install_args: node
+      - run: mise run check

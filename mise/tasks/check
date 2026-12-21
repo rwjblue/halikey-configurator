@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Run syntax checks and unit tests"
+#MISE depends=["lint", "test"]
+set -euo pipefail
