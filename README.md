@@ -13,7 +13,7 @@ A zero-build, static web configurator, preset manager, and interactive hardware 
 
 - Any modern browser for offline configuration and the simulator.
 - **Chrome or Edge** (desktop) for live USB WebSerial connection to hardware (Firefox and Safari do not implement WebSerial).
-- Optional local dev tooling: `mise` (pins Node for `node --test`) and Python 3 for a local static file server.
+- Optional local dev tooling: `mise` (pins Node for local dev server and `node --test`).
 
 ## Quick start
 
@@ -21,7 +21,7 @@ Serve the repo root over HTTP (required for ES modules):
 
 ```sh
 mise run serve
-# or: python3 -m http.server 4173 --bind 127.0.0.1
+# or: node scripts/serve.mjs
 ```
 
 Then open <http://127.0.0.1:4173/>.

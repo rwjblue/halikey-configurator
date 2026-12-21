@@ -7,7 +7,7 @@ run = "node --test tests/*.test.mjs"
 
 [tasks.serve]
 description = "Serve the static site locally on http://127.0.0.1:4173"
-run = "python3 -m http.server 4173 --bind 127.0.0.1"
+run = "node scripts/serve.mjs"
 
 [tasks.check]
 description = "Run syntax checks and unit tests"

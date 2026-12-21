@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 22
       - name: Syntax check
-        run: for f in src/*.js src/sim/*.js; do node --check "$f"; done
+        run: for f in src/*.js src/sim/*.js scripts/*.mjs; do node --check "$f"; done
       - name: Run unit tests
         run: node --test tests/*.test.mjs
 
