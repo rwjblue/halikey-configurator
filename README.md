@@ -31,9 +31,11 @@ mise run test
 # or: node --test tests/*.test.mjs
 ```
 
-## Protocol reference
+## Protocol reference & integration docs
 
-Commands, ranges, defaults, pinouts, and menu hierarchy follow the [HaliKey Pro User's Guide](https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20Pro%20User%20Guide.pdf) (firmware `2026-12-17.0`).
+- Commands, ranges, defaults, pinouts, and menu hierarchy follow the [HaliKey Pro User's Guide](https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20Pro%20User%20Guide.pdf) (firmware `2026-12-17.0`).
+- [Hardware Bring-Up & Live WebSerial Integration Guide](docs/HARDWARE_INTEGRATION.md) — what is real vs. mocked today, how to capture bench transcripts, and how to verify live hardware I/O.
+- [Halibut Electronics Site Integration & Deployment Guide](docs/SITE_INTEGRATION.md) — how to host on `static.electronics.halibut.com` or GitHub Pages, embed/link from `electronics.halibut.com`, and swap production branding & firmware links.
 
 ## Changelog
 
