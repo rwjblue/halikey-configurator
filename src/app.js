@@ -9,6 +9,18 @@ import { initSimulator } from "./ui_simulator.js";
 
 const $ = (id) => document.getElementById(id);
 
+// Optional branding override (mirroring SmittyHalibut/RPI_Uploader branding.js).
+// Setting window.HALIKEY_CONFIG_BRANDING = { official: true } hides the
+// unofficial community notice when hosted officially by Halibut Electronics.
+const branding = globalThis.HALIKEY_CONFIG_BRANDING || {};
+if (branding.official) {
+  $("unofficial-badge").hidden = true;
+  $("unofficial-banner").hidden = true;
+  $("brand-subtitle").textContent = branding.subtitle || "Halibut Electronics · Configurator & Simulator";
+  document.title = branding.title || "HaliKey Pro Configurator & Simulator — Halibut Electronics";
+  $("footer-brand").innerHTML = "<strong>Halibut Electronics</strong> · HaliKey Pro Web Configurator &amp; Simulator";
+}
+
 // Shared simulator & audio instances so Configurator <-> Virtual HaliKey Pro stay live-linked!
 const virtualDevice = new VirtualHaliKeyPro({ now: performance.now(), deviceId: "7K3Q" });
 // Seed Msg 1 with a friendly example so users can press Msg 1 immediately in Simulator

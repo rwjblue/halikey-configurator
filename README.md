@@ -1,5 +1,7 @@
 # HaliKey Pro Web Configurator & Simulator
 
+> **Unofficial community project by Rob (N1RWJ / `rwjblue`).** Not affiliated with or endorsed by Halibut Electronics. Built from the public HaliKey Pro User's Guide as an open-source prototype; live USB Serial is pending bench verification on shipping hardware.
+
 A zero-build, static web configurator, preset manager, and interactive hardware simulator for the [Halibut Electronics HaliKey Pro](https://electronics.halibut.com/product/halikey-pro/).
 
 - **Offline-first configurator & presets:** Plan input/knob mappings, keyer timing, sidetone, PTT break-in, CW messages, and device settings without a unit attached. Save presets in your browser, share them as portable JSON (`halikey-pro-preset-v1`), or export/import native `/dump` command scripts.

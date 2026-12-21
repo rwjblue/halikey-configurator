@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>HaliKey Pro Configurator &amp; Simulator — Halibut Electronics</title>
+  <title>HaliKey Pro Configurator &amp; Simulator (Unofficial Prototype — N1RWJ)</title>
   <meta name="description" content="Plan HaliKey Pro input mappings, keyer timing, sidetone, and CW messages offline or over USB Serial, and try the interactive HaliKey Pro simulator in your browser." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,8 +25,11 @@
           </svg>
         </span>
         <div>
-          <div class="brand-title">Halibut Electronics</div>
-          <div class="brand-sub">HaliKey Pro Configurator &amp; Simulator</div>
+          <div class="brand-title-row">
+            <span class="brand-title">HaliKey Pro</span>
+            <span class="unofficial-badge" id="unofficial-badge" title="Unofficial community project by Rob N1RWJ — not affiliated with or endorsed by Halibut Electronics">Unofficial · N1RWJ</span>
+          </div>
+          <div class="brand-sub" id="brand-subtitle">Community Configurator &amp; Simulator (for Halibut Electronics HaliKey Pro)</div>
         </div>
       </div>
 
@@ -49,6 +52,14 @@
   </header>
 
   <main id="main-content" class="app-shell">
+    <aside class="unofficial-banner" id="unofficial-banner" aria-label="Unofficial project notice">
+      <span class="unofficial-banner-tag">UNOFFICIAL PROTOTYPE</span>
+      <span>
+        Built by <strong>Rob (N1RWJ)</strong> as a community project — <strong>not affiliated with or endorsed by Halibut Electronics</strong>.
+        Based on the public User's Guide; live USB Serial is pending bench verification on shipping hardware.
+        <a href="https://github.com/rwjblue/halikey-pro-configurator" target="_blank" rel="noopener">Source &amp; roadmap on GitHub ↗</a>
+      </span>
+    </aside>
     <noscript>
       <div class="card alert alert-danger">
         Enable JavaScript to use the HaliKey Pro Configurator and Simulator.
@@ -538,12 +549,12 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <div>
-        <strong>Halibut Electronics</strong> · HaliKey Pro Web Configurator &amp; Simulator
+      <div id="footer-brand">
+        <strong>Unofficial Community Project</strong> by <a href="https://github.com/rwjblue/halikey-pro-configurator" target="_blank" rel="noopener">Rob (N1RWJ / rwjblue)</a> · Not affiliated with or endorsed by Halibut Electronics
       </div>
       <div class="small">
         Zero-build static web app · Runs 100% locally in your browser ·
-        <a href="https://electronics.halibut.com/" target="_blank" rel="noopener">electronics.halibut.com</a>
+        <a href="https://electronics.halibut.com/product/halikey-pro/" target="_blank" rel="noopener">Official HaliKey Pro page ↗</a>
       </div>
     </div>
   </footer>

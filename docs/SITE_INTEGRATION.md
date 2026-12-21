@@ -90,7 +90,7 @@ Before publishing as an official Halibut Electronics tool, swap or wire the rema
 ### 2. Halibut Electronics Brand Assets & Fonts
 - **Fonts:** [index.html](../index.html) currently loads `Raleway` and `JetBrains Mono` from Google Fonts (`fonts.googleapis.com`). To eliminate third-party CDN calls (matching Halibut's self-hosted static ethos), bundle WOFF2 font files locally under `assets/fonts/` or use the site's self-hosted font stack.
 - **Logo & Favicon:** Add Halibut Electronics' official favicon (`cropped-Fish-512x512-clear`) and optionally swap the inline SVG fish mark in [index.html](../index.html) with the official vector artwork.
-- **Optional `branding.js` hook:** Mirror the pattern Smitty uses in `SmittyHalibut/RPI_Uploader` (`branding.example.js` + gitignored `branding.js`) so Halibut can customize titles, links, default preset URLs, and firmware flasher URLs without touching app code.
+- **Official vs. Unofficial branding switch:** By default, the app displays an **`Unofficial · N1RWJ`** header pill, top disclaimer banner, and community footer stating it is not affiliated with or endorsed by Halibut Electronics. When deployed officially by Halibut Electronics, load a one-line `branding.js` setting `window.HALIKEY_CONFIG_BRANDING = { official: true };` (matching the pattern in `SmittyHalibut/RPI_Uploader`) to hide the unofficial notice and switch to official Halibut Electronics branding without editing app code.
 
 ### 3. Production UX: Physical Device vs. Virtual Simulator
 - Right now, **Connect Virtual HaliKey Pro** sits next to **Connect over USB…** so you can exercise the full read/diff/write flow before hardware arrives.
