@@ -119,11 +119,11 @@ $("tab-simulator").addEventListener("click", () => switchView("simulator"));
 $("intro-open-sim").addEventListener("click", () => switchView("simulator"));
 $("btn-serial-open-sim").addEventListener("click", () => switchView("simulator"));
 
-// Device & Release Bar UI synchronization
-const devicePills = [...document.querySelectorAll(".device-pill[data-device-choice]")];
+// Model & Release Bar UI synchronization (shared between Configurator offline strip & Simulator picker)
+const devicePills = [...document.querySelectorAll(".model-chip[data-device-choice]")];
 const releaseSelect = $("select-firmware-release");
 const releaseBadge = $("release-source-badge");
-const lockNote = $("device-lock-note");
+let connectionKind = "offline"; // "offline" | "virtual" | "webserial"
 
 function populateReleaseSelect(releases) {
   const prev = activeReleaseEntry?.requestedVersion || DEFAULT_FIRMWARE_VERSION;
@@ -159,39 +159,56 @@ function renderDeviceBar() {
     pill.setAttribute("aria-pressed", String(active));
     pill.disabled = deviceLocked && !active;
   }
+
+  // Hide offline model switcher completely when real USB hardware is connected
+  const strip = $("offline-model-strip");
+  const hero = $("usb-connect-hero");
+  const relWrap = $("release-selector-wrap");
+  const stripLabel = $("offline-model-label");
+
+  if (strip) {
+    strip.hidden = deviceLocked;
+    strip.classList.toggle("is-standalone", isSerial && !deviceLocked);
+  }
+  if (hero) {
+    hero.hidden = isSerial && !deviceLocked;
+  }
+  if (relWrap) {
+    relWrap.hidden = isSerial;
+  }
+  if (stripLabel) {
+    if (isSerial) {
+      stripLabel.textContent = "Viewing HaliKey Serial (no firmware — pick Pro, MIDI+, or MIDI to connect USB):";
+    } else if (connectionKind === "virtual") {
+      stripLabel.textContent = "Demo model:";
+    } else {
+      stripLabel.textContent = "No unit connected? Browse or plan offline:";
+    }
+  }
+
   releaseSelect.disabled = deviceLocked || isSerial;
 
-  if (isSerial) {
-    releaseBadge.textContent = "No firmware";
-    releaseBadge.className = "badge";
-    releaseBadge.title = "HaliKey Serial uses FTDI hardware flow control with no firmware";
-    lockNote.textContent = "HaliKey Serial is hardware-only (FTDI flow control) — no firmware to flash or configure. Link directly via ?device=serial.";
-  } else {
-    if (activeReleaseEntry) {
-      ensureReleaseOption(activeReleaseEntry.requestedVersion);
-      releaseSelect.value = activeReleaseEntry.requestedVersion;
-      const src = activeReleaseEntry.source;
-      if (activeReleaseEntry.schema?.legacy) {
-        releaseBadge.textContent = "Original";
-        releaseBadge.className = "badge";
-        releaseBadge.title = "Original HaliKey MIDI firmware (pre-2026-12)";
-      } else if (src === "remote") {
-        releaseBadge.textContent = "Release tree";
-        releaseBadge.className = "badge badge-accent";
-        releaseBadge.title = `Fetched from ${activeReleaseEntry.url}`;
-      } else if (src === "bundled-fallback") {
-        releaseBadge.textContent = "Fallback";
-        releaseBadge.className = "badge";
-        releaseBadge.title = `Using bundled ${activeReleaseEntry.resolvedVersion} schema (remote artifact not found)`;
-      } else {
-        releaseBadge.textContent = "Bundled";
-        releaseBadge.className = "badge";
-        releaseBadge.title = `Built-in schema for firmware ${activeReleaseEntry.resolvedVersion}`;
-      }
+  if (!isSerial && activeReleaseEntry) {
+    ensureReleaseOption(activeReleaseEntry.requestedVersion);
+    releaseSelect.value = activeReleaseEntry.requestedVersion;
+    const src = activeReleaseEntry.source;
+    if (activeReleaseEntry.schema?.legacy) {
+      releaseBadge.textContent = "Original";
+      releaseBadge.className = "badge";
+      releaseBadge.title = "Original HaliKey MIDI firmware (pre-2026-12)";
+    } else if (src === "remote") {
+      releaseBadge.textContent = "Release tree";
+      releaseBadge.className = "badge badge-accent";
+      releaseBadge.title = `Fetched from ${activeReleaseEntry.url}`;
+    } else if (src === "bundled-fallback") {
+      releaseBadge.textContent = "Fallback";
+      releaseBadge.className = "badge";
+      releaseBadge.title = `Using bundled ${activeReleaseEntry.resolvedVersion} schema (remote artifact not found)`;
+    } else {
+      releaseBadge.textContent = "Bundled";
+      releaseBadge.className = "badge";
+      releaseBadge.title = `Built-in schema for firmware ${activeReleaseEntry.resolvedVersion}`;
     }
-    lockNote.textContent = deviceLocked
-      ? `Locked to connected USB ${profile.name} (${activeReleaseEntry?.requestedVersion || DEFAULT_FIRMWARE_VERSION}). Disconnect to switch models.`
-      : `Direct link: ?device=${profile.id} · Switch models freely offline or connect USB to auto-detect.`;
   }
 }
 
@@ -211,9 +228,17 @@ const configurator = initConfigurator({
   },
   onSwitchView: switchView,
   onConnectionChange: ({ connected, kind, label }) => {
+    connectionKind = connected ? kind : "offline";
     const pill = $("header-connection-pill");
     pill.dataset.state = connected ? (kind === "webserial" ? "usb" : "virtual") : "offline";
-    pill.textContent = connected ? label : "Offline";
+    if (!connected) {
+      pill.textContent = "Offline";
+    } else if (kind === "virtual") {
+      pill.textContent = `Demo Mode · ${getDeviceProfile(activeDeviceModel).shortName}`;
+    } else {
+      pill.textContent = label;
+    }
+    renderDeviceBar();
   },
 });
 

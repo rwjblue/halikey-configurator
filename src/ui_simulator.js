@@ -92,7 +92,7 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
       virtualDevice.firmwareVersion === "legacy-midi"
     );
 
-    $("sim-hw-title").textContent = `Virtual ${profile.name}`;
+    $("sim-hw-title").textContent = `Simulated ${profile.name}`;
     $("btn-sim-connect-config").hidden = isSerial;
     $("btn-sim-power-cycle").hidden = isSerial;
     $("sim-rx-audio-wrap").hidden = !profile.hasAudio;

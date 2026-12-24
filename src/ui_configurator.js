@@ -162,7 +162,7 @@ export function initConfigurator({
   // WebSerial feature notice
   if (!isWebSerialSupported()) {
     $("btn-connect-usb").disabled = true;
-    $("webserial-support-note").textContent = "USB WebSerial requires Chrome or Edge on desktop. Offline presets & Virtual HaliKey work in every browser.";
+    $("webserial-support-note").textContent = "USB connection requires Chrome or Edge on desktop. Offline presets and Demo Mode work in any browser.";
   } else {
     $("webserial-support-note").textContent = "WebSerial ready (Chrome/Edge).";
   }
@@ -889,12 +889,15 @@ export function initConfigurator({
 
   function renderConnectionControls() {
     const connected = Boolean(transport?.connected);
+    const isDemo = Boolean(connected && transport?.kind === "virtual");
     const isLegacy = Boolean(connected && deviceShowInfo?.legacyFirmware);
     const rel = activeReleaseEntry();
 
     $("conn-disconnected-actions").hidden = connected;
     $("conn-connected-actions").hidden = !connected;
     $("usb-extra-row").hidden = connected;
+    $("demo-mode-banner").hidden = !isDemo;
+    $("btn-device-disconnect").textContent = isDemo ? "Exit Demo" : "Disconnect";
     $("btn-device-save").disabled = !connected || busy || isLegacy;
     $("btn-console-send").disabled = !connected || busy;
     $("btn-set-device-id").disabled = !connected || busy || isLegacy;
@@ -909,7 +912,7 @@ export function initConfigurator({
       infoStrip.hidden = false;
       const profile = activeProfile();
       const parts = [
-        `Connected: ${transport.label}`,
+        isDemo ? `Demo Simulator: ${profile.name}` : `Connected: ${transport.label}`,
         `Model: ${profile.name}`,
         deviceShowInfo?.firmware ? `Firmware: ${deviceShowInfo.firmware}` : null,
         rel ? `Schema: ${rel.resolvedVersion} (${rel.source})` : null,
@@ -1094,11 +1097,15 @@ export function initConfigurator({
       const profile = getDeviceProfile(state.deviceModel);
       const warnSuffix = state.warnings.length ? ` (${state.warnings.length} unrecognized /dump lines — see notice above)` : "";
       if (state.showInfo.legacyFirmware) {
-        setConnStatus(`Connected to ${transport.label} (Original MIDI firmware).`);
+        setConnStatus(transport.kind === "virtual"
+          ? `Demo Mode: ${profile.name} (Original MIDI firmware).`
+          : `Connected to ${transport.label} (Original MIDI firmware).`);
         draft = createFullPresetFromConfig(deviceConfig, `Original ${profile.shortName} Firmware`, "Read from original HaliKey MIDI firmware.");
         draftDirty = false;
       } else {
-        setConnStatus(`Connected to ${transport.label} (${profile.name}) · read ${state.recognizedCount} command entries.${warnSuffix}`);
+        setConnStatus(transport.kind === "virtual"
+          ? `Demo Mode active (${profile.name}) · simulated ${state.recognizedCount} command entries.`
+          : `Connected to ${transport.label} (${profile.name}) · read ${state.recognizedCount} command entries.${warnSuffix}`);
 
         if (draft.device !== state.deviceModel) {
           draft = filterPresetForDevice(draft, state.deviceModel, state.releaseEntry?.schema || null);
