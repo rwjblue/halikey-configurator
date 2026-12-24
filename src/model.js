@@ -11,10 +11,10 @@ export const LEGACY_PRESET_SCHEMA = "halikey-pro-preset-v1";
 export const PRESET_MAX_BYTES = 64 * 1024;
 
 export const USB_VID = 0x2e8a; // Raspberry Pi
-export const USB_PID_PRO = 0x10cd; // Halibut Electronics HaliKey Pro (RP2350)
-export const USB_PID_MIDI = 0x10cc; // Halibut Electronics HaliKey MIDI / MIDI+ (RP2040)
+export const USB_PID_PRO = 0x10cd; // Halibut Electronics HaliKey (MIDI & Pro)
+export const USB_PID_MIDI = 0x10cc; // Alternate HaliKey MIDI PID (if present)
 
-export const DEFAULT_FIRMWARE_VERSION = "2026-12-17.0";
+export const DEFAULT_FIRMWARE_VERSION = "2026-12-21.0";
 
 export const KEYER_MODES = Object.freeze([
   { id: "b", label: "Iambic B", oledLabel: "Iambic B", description: "Hardware iambic keyer (Mode B, default). Sends MoMIDI Note 30 (Straight Key) with ~2ms sidetone." },
@@ -89,7 +89,7 @@ export const DEVICE_PROFILES = Object.freeze({
     chip: "RP2350",
     bootloaderDrive: "RP2350",
     usbPid: USB_PID_PRO,
-    userGuideUrl: "https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20Pro%20User%20Guide.pdf",
+    userGuideUrl: "https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20Pro%20User%20Guide.pdf",
     productUrl: "https://electronics.halibut.com/product/halikey-pro/",
     hardwareVersion: "v3.0",
     hasOled: true,
@@ -124,7 +124,7 @@ export const DEVICE_PROFILES = Object.freeze({
     chip: "RP2040",
     bootloaderDrive: "RPI-RP2",
     usbPid: USB_PID_MIDI,
-    userGuideUrl: "https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20User%20Guide.pdf",
+    userGuideUrl: "https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20User%20Guide.pdf",
     productUrl: "https://electronics.halibut.com/product/halikey/",
     hardwareVersion: "v2.2 (MIDI+)",
     hasOled: false,
@@ -157,7 +157,7 @@ export const DEVICE_PROFILES = Object.freeze({
     chip: "RP2040",
     bootloaderDrive: "RPI-RP2",
     usbPid: USB_PID_MIDI,
-    userGuideUrl: "https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20User%20Guide.pdf",
+    userGuideUrl: "https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20User%20Guide.pdf",
     productUrl: "https://electronics.halibut.com/product/halikey/",
     hardwareVersion: "v2.1 (MIDI)",
     hasOled: false,
@@ -191,7 +191,7 @@ export const DEVICE_PROFILES = Object.freeze({
     chip: "FTDI",
     bootloaderDrive: null,
     usbPid: null,
-    userGuideUrl: "https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20User%20Guide.pdf",
+    userGuideUrl: "https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20User%20Guide.pdf",
     productUrl: "https://electronics.halibut.com/product/halikey/",
     hardwareVersion: "Serial / v1",
     hasOled: false,

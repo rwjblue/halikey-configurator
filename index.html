@@ -152,8 +152,8 @@
           </p>
         </div>
         <div class="intro-links">
-          <a id="link-user-guide" href="https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20Pro%20User%20Guide.pdf" target="_blank" rel="noopener">User Guide (PDF) ↗</a>
-          <a href="https://halibut-electronics.github.io/HaliKey-Firmware/flasher/" target="_blank" rel="noopener">Firmware Flasher ↗</a>
+          <a id="link-user-guide" href="https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20Pro%20User%20Guide.pdf" target="_blank" rel="noopener">User Guide (PDF) ↗</a>
+          <button type="button" class="link-btn" id="btn-intro-flasher">Firmware Updater</button>
           <a id="link-product-page" href="https://electronics.halibut.com/product/halikey-pro/" target="_blank" rel="noopener">Product Page ↗</a>
           <a href="https://github.com/rwjblue/halikey-configurator" target="_blank" rel="noopener">GitHub Repo ↗</a>
         </div>
@@ -507,7 +507,8 @@
             <div class="row">
               <button type="button" class="btn btn-secondary btn-sm" id="btn-device-reboot" disabled>Reboot (<code>/reboot</code>)</button>
               <button type="button" class="btn btn-danger btn-sm" id="btn-device-wipe" disabled>Factory reset (<code>/wipe</code>)…</button>
-              <a class="btn btn-ghost btn-sm" href="https://halibut-electronics.github.io/HaliKey-Firmware/flasher/" target="_blank" rel="noopener">Firmware Flasher ↗</a>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-open-flasher">Update Firmware…</button>
+              <a class="btn btn-ghost btn-sm" href="https://halibut-electronics.github.io/HaliKey-Releases/flasher/" target="_blank" rel="noopener">Halibut Flasher ↗</a>
             </div>
           </div>
         </div>
@@ -595,11 +596,44 @@
 
         <!-- Keying Bench & Plug Lab -->
         <section class="card sim-bench-card" aria-label="Paddles, Switches, and Plug Simulator">
-          <h2>Paddles, Switches &amp; Keys</h2>
-          <p class="small muted">
-            Hold buttons below, use keyboard (<code>[</code> Tip, <code>]</code> Ring, <code>S</code> Sleeve, <code>P</code> PTT, <code>Space</code> PTT Ring), or connect a USB MIDI paddle adapter.
-            Hold <code>Shift</code> + click to latch a contact.
-          </p>
+          <div class="row spread">
+            <h2>Paddles, Switches &amp; Keys</h2>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-sim-midi">Connect USB MIDI Key…</button>
+          </div>
+          <div id="sim-midi-in-status" class="small muted">Connect your physical HaliKey MIDI/Pro via WebMIDI above, use keyboard (<code>[</code> Tip, <code>]</code> Ring, <code>S</code> Sleeve, <code>P</code> PTT), or hold buttons below.</div>
+
+          <!-- Animated Live Paddle & PTT Visualizer -->
+          <div class="paddle-viz-box" aria-label="Live paddle and key animation">
+            <svg viewBox="0 0 420 112" class="paddle-viz-svg" role="img" aria-label="Animated dual-lever Morse paddles and PTT indicator">
+              <!-- Base block -->
+              <rect x="148" y="14" width="124" height="32" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.6"/>
+              <text x="210" y="34" fill="#cbd5e1" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700">KEY / PADDLES</text>
+              <!-- Center contact post -->
+              <rect x="204" y="46" width="12" height="22" rx="3" fill="#eab308" stroke="#fde047" stroke-width="1.2"/>
+              <circle id="viz-spark-left" cx="199" cy="57" r="6" fill="#ef4444" fill-opacity="0"/>
+              <circle id="viz-spark-right" cx="221" cy="57" r="6" fill="#22c55e" fill-opacity="0"/>
+              <!-- Left lever (Tip / Dit) -->
+              <g id="viz-lever-left" class="paddle-lever paddle-lever-left">
+                <line x1="180" y1="30" x2="180" y2="96" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="round"/>
+                <rect x="164" y="76" width="16" height="28" rx="4" fill="#38bdf8" stroke="#bae6fd" stroke-width="1.4"/>
+                <circle cx="184" cy="57" r="3.5" fill="#f8fafc"/>
+              </g>
+              <!-- Right lever (Ring / Dah) -->
+              <g id="viz-lever-right" class="paddle-lever paddle-lever-right">
+                <line x1="240" y1="30" x2="240" y2="96" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="round"/>
+                <rect x="240" y="76" width="16" height="28" rx="4" fill="#f472b6" stroke="#fbcfe8" stroke-width="1.4"/>
+                <circle cx="236" cy="57" r="3.5" fill="#f8fafc"/>
+              </g>
+              <!-- Live TX Key / Straight Key indicator (left side) -->
+              <rect id="viz-key-pill" x="18" y="32" width="104" height="44" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+              <text x="70" y="51" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700">KEY / TX</text>
+              <text id="viz-key-state" x="70" y="67" fill="#64748b" font-size="11" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="800">OPEN</text>
+              <!-- Live PTT indicator (right side) -->
+              <rect id="viz-ptt-pill" x="298" y="32" width="104" height="44" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+              <text x="350" y="51" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700">PTT</text>
+              <text id="viz-ptt-state" x="350" y="67" fill="#64748b" font-size="11" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="800">OFF</text>
+            </svg>
+          </div>
 
           <div class="key-pad-grid">
             <button type="button" class="key-pad" data-input="paddle-tip">
@@ -639,8 +673,7 @@
               <input type="checkbox" id="chk-sim-ctrl-paddles" />
               Use Left / Right Ctrl as paddles (Vail / VBand adapters)
             </label>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-sim-midi">Connect USB MIDI Key…</button>
-            <span id="sim-midi-in-status" class="muted"></span>
+            <span class="muted">Hold <code>Shift</code> + click a pad to latch.</span>
           </div>
 
           <div id="sim-plug-lab-wrap">
@@ -767,6 +800,64 @@
         <button type="button" class="btn btn-secondary" id="btn-export-dump-copy">Copy commands</button>
         <button type="button" class="btn btn-primary" id="btn-export-dump-download">Download .txt</button>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Built-in UF2 Firmware Updater Dialog -->
+  <dialog id="dialog-firmware-flasher" class="modal flasher-modal" aria-labelledby="flasher-title">
+    <div class="row spread">
+      <div>
+        <h2 id="flasher-title">HaliKey Firmware Updater</h2>
+        <p class="small muted" id="flasher-subtitle">One unified <code>.uf2</code> works on HaliKey MIDI, MIDI+, and Pro (Chrome/Edge desktop).</p>
+      </div>
+      <a class="btn btn-ghost btn-sm" href="https://halibut-electronics.github.io/HaliKey-Releases/flasher/" target="_blank" rel="noopener">Standalone Updater ↗</a>
+    </div>
+
+    <div class="flasher-steps">
+      <div class="flasher-step" id="flasher-step-1">
+        <div class="flasher-step-head">
+          <strong>1. Enter BOOTSEL Bootloader Mode</strong>
+          <span class="badge" id="flasher-bootsel-badge">Ready</span>
+        </div>
+        <p class="small muted" id="flasher-bootsel-hint">
+          Reboots your HaliKey so it mounts as a USB drive (<code>RPI-RP2</code> for MIDI/MIDI+ or <code>RP2350</code> for Pro). Uses <code>/bootsel</code> on 2026-12-21.0+ or a 1200-bps touch on older firmware.
+        </p>
+        <div class="row">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-flasher-bootsel">Reboot HaliKey to Bootloader</button>
+        </div>
+      </div>
+
+      <div class="flasher-step" id="flasher-step-2">
+        <div class="flasher-step-head">
+          <strong>2. Pick the Bootloader USB Drive</strong>
+          <span class="badge" id="flasher-drive-badge">Not picked</span>
+        </div>
+        <p class="small muted">Select the root of the <code>RPI-RP2</code> (MIDI) or <code>RP2350</code> (Pro) drive that appeared. We verify <code>INFO_UF2.TXT</code> before writing.</p>
+        <div class="row">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-flasher-pick-drive">Pick RPI-RP2 / RP2350 Drive…</button>
+        </div>
+      </div>
+
+      <div class="flasher-step" id="flasher-step-3">
+        <div class="flasher-step-head">
+          <strong>3. Write Unified Firmware (<code>.uf2</code>)</strong>
+          <span class="badge" id="flasher-uf2-badge">Loading…</span>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-flasher-write" disabled>Write Firmware to HaliKey</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-flasher-refetch">Re-fetch latest</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-flasher-local-uf2">Use local .uf2…</button>
+          <input type="file" id="file-flasher-uf2" accept=".uf2" hidden />
+        </div>
+      </div>
+    </div>
+
+    <pre id="flasher-log" class="terminal-log" style="max-height: 150px;"></pre>
+    <p id="flasher-error" class="error-msg" role="alert"></p>
+
+    <div class="row spread">
+      <span class="small muted">Settings are preserved when upgrading (export a <code>/dump</code> backup first if desired).</span>
+      <button type="button" class="btn btn-ghost" id="btn-flasher-close">Close</button>
     </div>
   </dialog>
 

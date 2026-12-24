@@ -1,6 +1,6 @@
 # Hardware Bring-Up & Live WebSerial Integration Guide
 
-This document describes what is already wired up to talk to a real **HaliKey Pro** over USB WebSerial, what is currently inferred from the [HaliKey Pro User's Guide](https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20Pro%20User%20Guide.pdf) (`2026-12-17.0`), and the exact verification steps to replace every assumption with hardware-tested behavior once a physical unit is on the bench.
+This document describes what is already wired up to talk to a real **HaliKey Pro** over USB WebSerial, what is currently inferred from the [HaliKey Pro User's Guide](https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20Pro%20User%20Guide.pdf) (`2026-12-17.0`), and the exact verification steps to replace every assumption with hardware-tested behavior once a physical unit is on the bench.
 
 ## Current status: Real vs. Mocked
 

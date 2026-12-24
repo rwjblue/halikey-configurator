@@ -124,6 +124,10 @@ class BaseTransport {
     const deviceModel = showInfo.deviceModel || parsedDump?.inferredDevice || "pro";
     const firmwareVersion = showInfo.firmware || null;
 
+    if (typeof this.updateLabelForModel === "function") {
+      this.updateLabelForModel(deviceModel, showInfo.deviceId);
+    }
+
     let releaseEntry = null;
     if (releaseRegistry) {
       releaseEntry = await releaseRegistry.resolveRelease(firmwareVersion, {
@@ -226,11 +230,12 @@ export class WebSerialTransport extends BaseTransport {
     this.port = port;
     this.connected = true;
     const info = port.getInfo ? port.getInfo() : {};
+    this.usbVid = info.usbVendorId || null;
     this.usbPid = info.usbProductId || null;
-    const vid = info.usbVendorId ? `0x${info.usbVendorId.toString(16).toUpperCase()}` : "";
-    const pid = info.usbProductId ? `0x${info.usbProductId.toString(16).toUpperCase()}` : "";
-    const modelGuess = this.usbPid === USB_PID_PRO ? "HaliKey Pro" : this.usbPid === USB_PID_MIDI ? "HaliKey MIDI" : "HaliKey";
-    this.label = vid && pid ? `${modelGuess} USB (${vid}:${pid})` : `${modelGuess} (USB Serial)`;
+    this._usbTag = this.usbVid && this.usbPid
+      ? `0x${this.usbVid.toString(16).toUpperCase()}:0x${this.usbPid.toString(16).toUpperCase()}`
+      : "";
+    this.label = this._usbTag ? `HaliKey USB (${this._usbTag})` : "HaliKey (USB Serial)";
 
     this.writer = port.writable.getWriter();
     this.reader = port.readable.getReader();
@@ -239,6 +244,69 @@ export class WebSerialTransport extends BaseTransport {
     this._emitLog("sys", `Connected to ${this.label}`);
     await sleep(120);
     this._rxBuffer = "";
+  }
+
+  updateLabelForModel(deviceModel, deviceId = null) {
+    const profile = getDeviceProfile(deviceModel);
+    const idPart = deviceId ? `-${deviceId}` : "";
+    this.label = this._usbTag
+      ? `${profile.name}${idPart} USB (${this._usbTag})`
+      : `${profile.name}${idPart} (USB Serial)`;
+  }
+
+  /**
+   * Reboot the connected HaliKey into RP2040/RP2350 BOOTSEL bootloader drive mode.
+   * Uses `/bootsel` on unified 2026-12-21.0+ firmware when requested, or performs
+   * the standard 1200-bps touch (with DTR/RTS toggle) for older firmware.
+   */
+  async enterBootsel({ useCommand = false, onLog = null } = {}) {
+    const port = this.port;
+    if (!port) throw new Error("No USB serial port connected.");
+    this.expectDisconnect("Rebooting HaliKey into BOOTSEL bootloader drive mode…");
+
+    if (useCommand && this.connected && this.writer) {
+      onLog?.("Sending /bootsel command to enter bootloader mode…");
+      try {
+        await this.writer.write(this.encoder.encode("/bootsel\r\n"));
+        await sleep(150);
+      } catch {
+        // Expected if board resets immediately
+      }
+      await this._cleanup();
+      this._emitDisconnect("Rebooted to BOOTSEL via /bootsel.");
+      return;
+    }
+
+    // Release active reader/writer and close 115200 port first
+    onLog?.("Closing 115200 baud session for 1200-bps bootloader touch…");
+    await this._cleanup();
+    this.port = null;
+
+    try {
+      onLog?.("Opening port at 1200 bps…");
+      await port.open({ baudRate: 1200 });
+      if (port.setSignals) {
+        try {
+          await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+          await sleep(20);
+          await port.setSignals({ dataTerminalReady: true, requestToSend: false });
+          await sleep(20);
+          await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+        } catch (sigErr) {
+          onLog?.(`Note: signal toggle skipped (${sigErr?.message || sigErr}); device may still reboot.`);
+        }
+      }
+      await port.close();
+      onLog?.("1200-bps touch sent. Look for the RPI-RP2 (MIDI) or RP2350 (Pro) drive.");
+    } catch (err) {
+      const msg = String(err?.message || err).toLowerCase();
+      if (msg.includes("lost") || msg.includes("disconnected") || msg.includes("pipe") || msg.includes("transfer") || msg.includes("timed out")) {
+        onLog?.("Serial port disconnected during 1200-bps touch (good sign — board is rebooting into BOOTSEL).");
+      } else {
+        throw err;
+      }
+    }
+    this._emitDisconnect("Sent 1200-bps touch to enter BOOTSEL mode.");
   }
 
   async _readLoop() {

@@ -33,14 +33,14 @@ test("VirtualTransport detects deviceModel, USB PID, and resolves release schema
   assert.equal(midiPlusState.deviceModel, "midi-plus");
   assert.equal(midiPlusState.config.settings.ledbrightness, 100);
 
-  const legacyDev = new VirtualHaliKeyPro({ now: 1000, deviceModel: "midi", firmwareVersion: "legacy-midi" });
-  const legacyTx = new VirtualTransport(legacyDev);
-  await legacyTx.connect();
-  const legacyState = await legacyTx.readDeviceState(registry);
-  assert.equal(legacyState.deviceModel, "midi");
-  assert.equal(legacyState.showInfo.legacyFirmware, true);
-  assert.equal(legacyState.releaseEntry.resolvedVersion, "legacy-midi");
-  assert.equal(legacyState.rawDump, "");
+  const origDev = new VirtualHaliKeyPro({ now: 1000, deviceModel: "midi", firmwareVersion: "original-midi" });
+  const origTx = new VirtualTransport(origDev);
+  await origTx.connect();
+  const origState = await origTx.readDeviceState(registry);
+  assert.equal(origState.deviceModel, "midi");
+  assert.equal(origState.showInfo.legacyFirmware, true);
+  assert.equal(origState.releaseEntry.resolvedVersion, "original-midi");
+  assert.equal(origState.rawDump, "");
 });
 
 test("VirtualTransport.applyCommands stops before /save when firmware rejects a command", async () => {

@@ -1050,6 +1050,64 @@ a:hover { text-decoration: underline; }
 .modal::backdrop { background: rgba(0, 10, 32, 0.65); }
 .modal h2 { margin: 0; font-size: 1.2rem; }
 
+/* Built-in UF2 Firmware Updater modal */
+.flasher-modal {
+  width: min(44rem, 95vw);
+}
+.flasher-steps {
+  display: grid;
+  gap: 10px;
+}
+.flasher-step {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: grid;
+  gap: 8px;
+}
+.flasher-step.is-done {
+  border-color: var(--accent);
+  background: var(--ok-bg);
+}
+.flasher-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Interactive Paddle Visualizer in Simulator */
+.paddle-viz-box {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+}
+.paddle-viz-svg {
+  width: 100%;
+  max-height: 112px;
+  display: block;
+}
+.paddle-lever {
+  transition: transform 45ms ease-out;
+}
+.paddle-lever-left {
+  transform-origin: 180px 30px;
+}
+.paddle-lever-left.is-pressed {
+  transform: rotate(-10deg);
+}
+.paddle-lever-right {
+  transform-origin: 240px 30px;
+}
+.paddle-lever-right.is-pressed {
+  transform: rotate(10deg);
+}
+
 /* Footer */
 .site-footer {
   border-top: 1px solid var(--border);

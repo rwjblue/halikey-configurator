@@ -83,13 +83,13 @@ test("ReleaseRegistry falls back cleanly to bundled schema when offline or versi
   const idx = await registry.loadIndex();
   assert.equal(idx.source, "bundled");
 
-  const exact = await registry.resolveRelease("2026-12-17.0");
+  const exact = await registry.resolveRelease("2026-12-21.0");
   assert.equal(exact.source, "bundled");
   assert.equal(exact.updateAvailable, false);
 
   const fallback = await registry.resolveRelease("2026-11-01.0");
   assert.equal(fallback.source, "bundled-fallback");
   assert.equal(fallback.requestedVersion, "2026-11-01.0");
-  assert.equal(fallback.resolvedVersion, "2026-12-17.0");
+  assert.equal(fallback.resolvedVersion, "2026-12-21.0");
   assert.equal(fallback.updateAvailable, true);
 });

@@ -4,6 +4,17 @@ This site deploys continuously from `main` without versioned releases. Notable u
 
 ## 2026-12-24
 
+### Added
+
+- Built-in **HaliKey Firmware Updater** ([src/flasher.js](src/flasher.js)) right inside the configurator: enters BOOTSEL mode via `/bootsel` (2026-12-21.0+) or 1200-bps touch (older/Original MIDI firmware), verifies `INFO_UF2.TXT` on `RPI-RP2` / `RP2350`, validates UF2 magic and chip family IDs, and fetches/flashes `firmware-current.uf2` directly from `Halibut-Electronics/HaliKey-Releases`.
+- Animated **Live Dual-Lever Paddle & PTT Contact Visualizer** in the Simulator (responds in real time to physical USB MIDI HaliKeys via WebMIDI, keyboard keys, and pointer pads, with WebMIDI hot-plug support).
+
+### Fixed
+
+- Updated all Halibut Electronics firmware, flasher, release-tree, and User Guide URLs from `HaliKey-Firmware` to `HaliKey-Releases` (`2026-12-21.0`), fixing the broken Flasher link.
+- Fixed USB connection label showing `HaliKey Pro USB (0x2E8A:0x10CD)` when connected to a physical **HaliKey MIDI** (which shares PID `0x10CD`): the transport label now updates accurately from `/show` detection.
+- Replaced "Legacy MIDI" terminology with Smitty's "Original HaliKey MIDI Firmware" phrasing, cleaned up the detection banner layout with an inline **Update Firmware…** button, and hid `/sendmsg 1–4` in the Simulator when Original MIDI firmware is active.
+
 ### Changed
 
 - Renamed repository and GitHub Pages URL from `halikey-pro-configurator` to `halikey-configurator` (`https://rwjblue.github.io/halikey-configurator/`) to reflect full HaliKey family support (Pro, MIDI+, MIDI, and Serial).

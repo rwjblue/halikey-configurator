@@ -89,7 +89,7 @@ WebSerial and WebMIDI are gated by browser Permissions Policy inside iframes. If
 Before publishing as an official Halibut Electronics tool, swap or wire the remaining placeholder/prototype pieces:
 
 ### 1. Official Firmware Flasher & Versioned Release Tree
-- The Firmware Flasher links in [index.html](../index.html) point to Halibut Electronics' unified MIDI + Pro updater at `https://halibut-electronics.github.io/HaliKey-Firmware/flasher/` (which serves the universal RP2040 + RP2350 `firmware-current.uf2`, `built.js`, and `changelog.html`).
+- The Firmware Flasher links in [index.html](../index.html) point to Halibut Electronics' unified MIDI + Pro updater at `https://halibut-electronics.github.io/HaliKey-Releases/flasher/` (which serves the universal RP2040 + RP2350 `firmware-current.uf2`, `built.js`, and `changelog.html`).
 - `ReleaseRegistry` ([src/release_registry.js](../src/release_registry.js)) automatically fetches `<releaseBaseUrl>/index.json` (plus `built.js`) and pulls `<releaseBaseUrl>/<version>/schema.json` whenever a device connects, showing an *"Update available"* banner when older firmware is detected. See [RELEASE_ARTIFACTS.md](RELEASE_ARTIFACTS.md) for the exact release-tree layout and `window.HALIKEY_CONFIG_BRANDING.releaseBaseUrl` override.
 
 ### 2. Halibut Electronics Brand Assets & Fonts

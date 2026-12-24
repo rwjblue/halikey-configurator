@@ -45,7 +45,7 @@ mise run check
 
 ## Protocol reference & integration docs
 
-- Commands, ranges, defaults, pinouts, and menu hierarchy follow the [HaliKey Pro User's Guide](https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20Pro%20User%20Guide.pdf) and the [HaliKey User's Guide (MIDI / MIDI+)](https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20User%20Guide.pdf) (unified firmware `2026-12-17.0`).
+- Commands, ranges, defaults, pinouts, and menu hierarchy follow the [HaliKey Pro User's Guide](https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20Pro%20User%20Guide.pdf) and the [HaliKey User's Guide (MIDI / MIDI+)](https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20User%20Guide.pdf) (unified firmware `2026-12-21.0`).
 - [Versioned Firmware Release Artifacts Specification](docs/RELEASE_ARTIFACTS.md) — `releases/index.json`, per-version `schema.json` layout, and optional future WASM simulator contract (`sim_hal.h`).
 - [Hardware Bring-Up & Live WebSerial Integration Guide](docs/HARDWARE_INTEGRATION.md) — what is real vs. mocked today, how to capture bench transcripts, and how to verify live hardware I/O.
 - [Halibut Electronics Site Integration & Deployment Guide](docs/SITE_INTEGRATION.md) — how to host on `static.electronics.halibut.com` or GitHub Pages, embed/link from `electronics.halibut.com`, and swap production branding & firmware links.

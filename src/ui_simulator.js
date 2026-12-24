@@ -12,7 +12,7 @@ import { createHardwarePanel } from "./panel_svg.js";
 
 const $ = (id) => document.getElementById(id);
 
-export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, onLinkConfigurator }) {
+export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, getActiveRelease, onLinkConfigurator }) {
   let audioOn = false;
   let ctrlPaddles = false;
   let midiAccess = null;
@@ -86,13 +86,19 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, onL
           ? "Hardware signal visualizer for HaliKey Serial (FTDI): press Tip or Ring below to see RS-232 CTS and DSR/DCD flow-control line transitions."
           : "Behavioral simulation of HaliKey MIDI: 2-input TRS jack with /ptttip (parallel PTT on Tip), stored CW messages over Note 30, single RGB Status LED, and MoMIDI output.";
 
+    const isOriginalMidi = Boolean(
+      getActiveRelease?.()?.schema?.legacy ||
+      virtualDevice.firmwareVersion === "original-midi" ||
+      virtualDevice.firmwareVersion === "legacy-midi"
+    );
+
     $("sim-hw-title").textContent = `Virtual ${profile.name}`;
     $("btn-sim-connect-config").hidden = isSerial;
     $("btn-sim-power-cycle").hidden = isSerial;
     $("sim-rx-audio-wrap").hidden = !profile.hasAudio;
     $("sim-pro-knobs-wrap").hidden = !profile.hasKnobs;
     $("sim-pro-menu-wrap").hidden = !profile.hasOled;
-    $("sim-midi-msg-wrap").hidden = profile.hasOled || isSerial;
+    $("sim-midi-msg-wrap").hidden = profile.hasOled || isSerial || isOriginalMidi;
     $("sim-plug-lab-wrap").hidden = !profile.hasTrrsSleeve;
     $("sim-plug-ptt-wrap").hidden = !profile.hasPttSocket;
     $("sim-midi-pills").hidden = isSerial;
@@ -258,42 +264,83 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, onL
     setSimInput(inp, false);
   });
 
-  // WebMIDI hardware key input (drives the simulator from a real HaliKey MIDI / Vail adapter!)
+  // WebMIDI hardware key input (drives the simulator from a real HaliKey MIDI / Pro / Vail adapter!)
+  function bindMidiInputs() {
+    if (!midiAccess) return;
+    let names = [];
+    for (const input of midiAccess.inputs.values()) {
+      names.push(input.name || "MIDI device");
+      input.onmidimessage = (ev) => {
+        const [status, note, velocity] = ev.data;
+        const cmd = status & 0xf0;
+        const pressed = cmd === 0x90 && velocity > 0;
+        const released = cmd === 0x80 || (cmd === 0x90 && velocity === 0);
+        if (!pressed && !released) return;
+        const profile = getDeviceProfile(currentSimDeviceId());
+        if (note === 20 || note === 1) setSimInput("paddle-tip", pressed);
+        else if (note === 21 || note === 2) setSimInput("paddle-ring", pressed);
+        else if (note === 30 || note === 0) {
+          if (profile.digitalInputs.includes("ptt-ring")) setSimInput("ptt-ring", pressed);
+          else setSimInput("paddle-tip", pressed);
+        } else if (note === 31 && profile.digitalInputs.includes("ptt-tip")) {
+          setSimInput("ptt-tip", pressed);
+        }
+      };
+    }
+    const btn = $("btn-sim-midi");
+    if (names.length > 0) {
+      btn.textContent = `MIDI Connected (${names.length})`;
+      btn.classList.remove("btn-primary");
+      btn.classList.add("btn-secondary");
+      $("sim-midi-in-status").textContent = `Live physical key listening on: ${names.join(", ")} (MoMIDI Notes 20/21/30/31 & Vail 1/2/0).`;
+    } else {
+      btn.textContent = "Connect USB MIDI Key…";
+      $("sim-midi-in-status").textContent = "WebMIDI ready — plug in a HaliKey MIDI/Pro or MIDI key adapter to animate paddles live.";
+    }
+  }
+
   $("btn-sim-midi").addEventListener("click", async () => {
     if (!navigator.requestMIDIAccess) {
-      $("sim-midi-in-status").textContent = "WebMIDI not supported in this browser.";
+      $("sim-midi-in-status").textContent = "WebMIDI not supported in this browser (try Chrome or Edge).";
       return;
     }
     try {
       midiAccess = await navigator.requestMIDIAccess();
-      let count = 0;
-      for (const input of midiAccess.inputs.values()) {
-        count++;
-        input.onmidimessage = (ev) => {
-          const [status, note, velocity] = ev.data;
-          const cmd = status & 0xf0;
-          const pressed = cmd === 0x90 && velocity > 0;
-          const released = cmd === 0x80 || (cmd === 0x90 && velocity === 0);
-          if (!pressed && !released) return;
-          const now = performance.now();
-          const profile = getDeviceProfile(virtualDevice.deviceModel);
-          if (note === 20 || note === 1) virtualDevice.setInput("paddle-tip", pressed, now);
-          else if (note === 21 || note === 2) virtualDevice.setInput("paddle-ring", pressed, now);
-          else if (note === 30 || note === 0) {
-            if (profile.digitalInputs.includes("ptt-ring")) virtualDevice.setInput("ptt-ring", pressed, now);
-            else virtualDevice.setInput("paddle-tip", pressed, now);
-          } else if (note === 31 && profile.digitalInputs.includes("ptt-tip")) {
-            virtualDevice.setInput("ptt-tip", pressed, now);
-          }
-        };
-      }
-      $("sim-midi-in-status").textContent = count > 0
-        ? `Listening on ${count} MIDI input${count === 1 ? "" : "s"} (MoMIDI 20/21/30/31 & Vail 1/2/0).`
-        : "No MIDI inputs detected.";
+      midiAccess.onstatechange = () => bindMidiInputs();
+      bindMidiInputs();
     } catch (err) {
       $("sim-midi-in-status").textContent = `MIDI error: ${err.message}`;
     }
   });
+
+  function updatePaddleVisualizer({ leftActive, rightActive, keyActive, pttActive }) {
+    const leftLever = $("viz-lever-left");
+    const rightLever = $("viz-lever-right");
+    const leftSpark = $("viz-spark-left");
+    const rightSpark = $("viz-spark-right");
+    const keyPill = $("viz-key-pill");
+    const keyState = $("viz-key-state");
+    const pttPill = $("viz-ptt-pill");
+    const pttState = $("viz-ptt-state");
+
+    if (leftLever) leftLever.classList.toggle("is-pressed", Boolean(leftActive));
+    if (rightLever) rightLever.classList.toggle("is-pressed", Boolean(rightActive));
+    if (leftSpark) leftSpark.setAttribute("fill-opacity", leftActive ? "0.9" : "0");
+    if (rightSpark) rightSpark.setAttribute("fill-opacity", rightActive ? "0.9" : "0");
+
+    if (keyPill && keyState) {
+      keyPill.setAttribute("fill", keyActive ? "#143524" : "#0f172a");
+      keyPill.setAttribute("stroke", keyActive ? "#22c55e" : "#334155");
+      keyState.setAttribute("fill", keyActive ? "#86efac" : "#64748b");
+      keyState.textContent = keyActive ? "KEY DOWN" : "OPEN";
+    }
+    if (pttPill && pttState) {
+      pttPill.setAttribute("fill", pttActive ? "#172554" : "#0f172a");
+      pttPill.setAttribute("stroke", pttActive ? "#38bdf8" : "#334155");
+      pttState.setAttribute("fill", pttActive ? "#bae6fd" : "#64748b");
+      pttState.textContent = pttActive ? "PTT ON" : "OFF";
+    }
+  }
 
   // Plug & Power Cycle controls
   $("sim-plug-paddles").addEventListener("change", (e) => {
@@ -365,6 +412,12 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, onL
         const line = pill.dataset.serialLine;
         pill.classList.toggle("is-on", line === "cts" ? serialLines.tip : serialLines.ring);
       }
+      updatePaddleVisualizer({
+        leftActive: serialLines.tip,
+        rightActive: serialLines.ring,
+        keyActive: serialLines.tip || serialLines.ring,
+        pttActive: serialLines.tip,
+      });
       requestAnimationFrame(renderFrame);
       return;
     }
@@ -450,10 +503,16 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, onL
         : "All 3.5mm contacts active (no Ring/Sleeve shorts detected at boot).";
     }
 
-    // Sync MIDI state pills
+    // Sync MIDI state pills & animated paddle visualizer
     for (const pill of document.querySelectorAll("#sim-midi-pills .midi-pill")) {
       pill.classList.toggle("is-on", Boolean(virtualDevice.midiState[pill.dataset.role]));
     }
+    updatePaddleVisualizer({
+      leftActive: virtualDevice._effectiveInputActive("paddle-tip") || virtualDevice.midiState.dit,
+      rightActive: virtualDevice._effectiveInputActive("paddle-ring") || virtualDevice.midiState.dah,
+      keyActive: virtualDevice.midiState.straight || virtualDevice.midiState.dit || virtualDevice.midiState.dah || virtualDevice.sidetoneActive,
+      pttActive: virtualDevice.midiState.ptt,
+    });
 
     // Sync MIDI log incrementally
     if (virtualDevice.midiLog.length !== lastRenderedMidiLen) {

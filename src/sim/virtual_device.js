@@ -832,11 +832,11 @@ export class VirtualHaliKeyPro {
     const args = rest ? rest.split(/\s+/) : [];
     const s = this.config.settings;
 
-    // Simulate legacy pre-rewrite HaliKey MIDI firmware
-    if (this.firmwareVersion === "legacy-midi") {
+    // Simulate original pre-rewrite HaliKey MIDI firmware
+    if (this.firmwareVersion === "original-midi" || this.firmwareVersion === "legacy-midi") {
       if (cmd === "/show") {
         return [
-          "Built: Jun 23 2026 14:31:22  Hash: 4841597",
+          "Built: Mar 23 2026 18:59:31  Hash: 4841597",
           `LEDs:     ${s.led ? "On" : "Off"}`,
           "MIDI:     On",
           `Timing:   ${s.timing ? "On" : "Off"}`,
@@ -846,9 +846,9 @@ export class VirtualHaliKeyPro {
         ].join("\n");
       }
       if (cmd === "/help") {
-        return "Legacy HaliKey MIDI firmware (pre-2026-12). Upgrade at halibut-electronics.github.io/HaliKey-Firmware/flasher/ for /dump, /map, and /msg.";
+        return "Original HaliKey MIDI firmware (pre-2026-12). Use the Firmware Updater (halibut-electronics.github.io/HaliKey-Releases/flasher/) for unified /dump, /map, and /msg support.";
       }
-      return `Error: "${cmd}" is not supported on original HaliKey MIDI firmware. Upgrade to unified firmware.`;
+      return `Error: "${cmd}" requires unified HaliKey firmware (2026-12-17.0 or newer).`;
     }
 
     const supportedSettings = new Set(getDeviceSettingDefs(this.deviceModel).map((d) => d.key));

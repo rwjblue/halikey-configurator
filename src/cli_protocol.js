@@ -543,7 +543,7 @@ export function parseShowText(text, { usbPid = null, dumpParsed = null } = {}) {
     if (builtMatch[2]) info.hash = builtMatch[2].trim();
     if (!info.firmware) {
       info.legacyFirmware = true;
-      info.firmware = `legacy (${info.built})`;
+      info.firmware = `Original (${info.built})`;
       info.deviceModel = "midi";
       // Parse legacy key/value flags if present
       const legacy = {};
@@ -555,9 +555,10 @@ export function parseShowText(text, { usbPid = null, dumpParsed = null } = {}) {
     }
   }
 
-  // Refine midi vs midi-plus using Hardware line or /dump clues
+  // Refine midi vs midi-plus using Hardware line or /dump clues.
+  // Note: HaliKey MIDI and Pro can share PID 0x10CD, so prefer /dump clues over PID.
   if (!info.deviceModel) {
-    if (usbPid === USB_PID_PRO) info.deviceModel = "pro";
+    if (dumpParsed?.inferredDevice) info.deviceModel = dumpParsed.inferredDevice;
     else if (usbPid === USB_PID_MIDI) info.deviceModel = "midi";
   }
   if (info.deviceModel === "midi") {

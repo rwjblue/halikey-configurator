@@ -168,10 +168,10 @@ test("VirtualHaliKey original MIDI asserts PTT on Tip when /ptttip on and stops 
   assert.equal(dev.midiState.ptt, false);
 });
 
-test("VirtualHaliKey simulates pre-rewrite legacy MIDI /show output cleanly", () => {
-  const dev = new VirtualHaliKeyPro({ now: 1000, deviceModel: "midi", firmwareVersion: "legacy-midi" });
+test("VirtualHaliKey simulates original pre-rewrite MIDI /show output cleanly", () => {
+  const dev = new VirtualHaliKeyPro({ now: 1000, deviceModel: "midi", firmwareVersion: "original-midi" });
   const show = dev.execCommand("/show", 1050);
-  assert.match(show, /^Built: Jun 23 2026/);
+  assert.match(show, /^Built: Mar 23 2026/);
   assert.match(show, /PTT:\s+On/i);
   assert.match(dev.execCommand("/dump", 1060), /Error:/);
 });

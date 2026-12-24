@@ -35,10 +35,20 @@ import { COMMON_PROSIGNS, encodeMorseDisplay, estimateMessageDurationMs } from "
 import { createHardwarePanel } from "./panel_svg.js";
 import { renderTrrsDiagrams } from "./trrs_diagram.js";
 import { VirtualTransport, WebSerialTransport, isWebSerialSupported } from "./transport.js";
+import {
+  DEFAULT_UF2_URL,
+  fetchUf2Binary,
+  isFlasherSupported,
+  pickAndEnterBootselStandalone,
+  pickBootloaderDrive,
+  supportsBootselCommand,
+  validateUf2ForChip,
+  writeUf2ToDrive,
+} from "./flasher.js";
 
 const STORAGE_PREFIX = "halikey-preset-v1:";
 const LEGACY_STORAGE_PREFIX = "halikey-pro-preset-v1:";
-const FLASHER_URL = "https://halibut-electronics.github.io/HaliKey-Firmware/flasher/";
+const FLASHER_URL = "https://halibut-electronics.github.io/HaliKey-Releases/flasher/";
 
 const $ = (id) => document.getElementById(id);
 
@@ -914,26 +924,48 @@ export function initConfigurator({
       infoStrip.hidden = true;
     }
 
-    // Legacy pre-rewrite MIDI firmware banner
+    // Original pre-rewrite HaliKey MIDI firmware banner
     const legacyBanner = $("legacy-firmware-banner");
     if (isLegacy) {
       legacyBanner.hidden = false;
       legacyBanner.innerHTML = "";
+      const headRow = document.createElement("div");
+      headRow.className = "row spread";
       const strong = document.createElement("strong");
-      strong.textContent = "Original pre-rewrite HaliKey MIDI firmware detected";
+      strong.textContent = `Original HaliKey MIDI firmware detected (${deviceShowInfo.built || "pre-2026-12"})`;
+      const actionRow = document.createElement("div");
+      actionRow.className = "row";
+      const flashBtn = document.createElement("button");
+      flashBtn.type = "button";
+      flashBtn.className = "btn btn-primary btn-sm";
+      flashBtn.textContent = "Update Firmware…";
+      flashBtn.addEventListener("click", () => openFirmwareFlasher());
+      const extLink = document.createElement("a");
+      extLink.className = "btn btn-ghost btn-sm";
+      extLink.href = FLASHER_URL;
+      extLink.target = "_blank";
+      extLink.rel = "noopener";
+      extLink.textContent = "Halibut Flasher ↗";
+      actionRow.append(flashBtn, extLink);
+      headRow.append(strong, actionRow);
+
       const p = document.createElement("div");
+      p.textContent = "This unit is running the first-generation HaliKey MIDI firmware, which works great for paddles/PTT and serial console commands, but predates /dump, /map, and stored CW messages. Update to the unified firmware (2026-12-21.0) right here to unlock full configurator presets — your LED, Timing, and PTT settings are preserved.";
+
       const ls = deviceShowInfo.legacySettings || {};
       const flagSummary = [
         ls.led !== undefined ? `LEDs: ${ls.led ? "On" : "Off"}` : null,
         ls.timing !== undefined ? `Timing: ${ls.timing ? "On" : "Off"}` : null,
         ls.ptttip !== undefined ? `PTT on Tip: ${ls.ptttip ? "On" : "Off"}` : null,
-      ].filter(Boolean).join(" · ");
-      p.innerHTML =
-        `This unit is running an older HaliKey MIDI firmware (${deviceShowInfo.firmware || "pre-2026-12"}) before the unified rewrite, ` +
-        `which does not support <code>/dump</code>, <code>/map</code>, or stored CW messages.` +
-        (flagSummary ? ` Detected: <strong>${flagSummary}</strong>. ` : " ") +
-        `Flash the latest unified firmware in the <a href="${FLASHER_URL}" target="_blank" rel="noopener">HaliKey Firmware Flasher ↗</a> to unlock full configurator support.`;
-      legacyBanner.append(strong, p);
+      ].filter(Boolean).join("  ·  ");
+
+      legacyBanner.append(headRow, p);
+      if (flagSummary) {
+        const flagsEl = document.createElement("div");
+        flagsEl.className = "small mono";
+        flagsEl.textContent = `Current unit settings: ${flagSummary}`;
+        legacyBanner.append(flagsEl);
+      }
     } else {
       legacyBanner.hidden = true;
     }
@@ -943,19 +975,28 @@ export function initConfigurator({
     if (connected && !isLegacy && rel && (rel.updateAvailable || rel.source === "bundled-fallback")) {
       updateBanner.hidden = false;
       updateBanner.innerHTML = "";
+      const headRow = document.createElement("div");
+      headRow.className = "row spread";
       const strong = document.createElement("strong");
       const p = document.createElement("div");
       if (rel.updateAvailable) {
         strong.textContent = `Firmware update available (${rel.requestedVersion} → ${rel.latestVersion})`;
+        const flashBtn = document.createElement("button");
+        flashBtn.type = "button";
+        flashBtn.className = "btn btn-primary btn-sm";
+        flashBtn.textContent = "Update Firmware…";
+        flashBtn.addEventListener("click", () => openFirmwareFlasher());
+        headRow.append(strong, flashBtn);
         p.innerHTML =
           `Configurator loaded the ${rel.source === "remote" ? "exact release-tree" : "compatible"} schema for <code>${rel.requestedVersion}</code>. ` +
-          `To get the latest features, update via the <a href="${FLASHER_URL}" target="_blank" rel="noopener">HaliKey Firmware Flasher ↗</a> (export a JSON or <code>/dump</code> backup first).`;
+          `Update right here or via the <a href="${FLASHER_URL}" target="_blank" rel="noopener">Halibut Firmware Updater ↗</a> (export a JSON or <code>/dump</code> backup first).`;
       } else {
-        strong.textContent = `Using bundled fallback schema for firmware ${rel.requestedVersion}`;
+        strong.textContent = `Using bundled schema for firmware ${rel.requestedVersion}`;
+        headRow.append(strong);
         p.innerHTML =
           `No published <code>releases/${rel.requestedVersion}/schema.json</code> was reachable yet; falling back cleanly to the bundled <code>${rel.resolvedVersion}</code> schema.`;
       }
-      updateBanner.append(strong, p);
+      updateBanner.append(headRow, p);
     } else {
       updateBanner.hidden = true;
     }
@@ -1053,8 +1094,8 @@ export function initConfigurator({
       const profile = getDeviceProfile(state.deviceModel);
       const warnSuffix = state.warnings.length ? ` (${state.warnings.length} unrecognized /dump lines — see notice above)` : "";
       if (state.showInfo.legacyFirmware) {
-        setConnStatus(`Connected to ${transport.label} (${profile.name}, legacy firmware).`);
-        draft = createFullPresetFromConfig(deviceConfig, `Legacy ${profile.shortName}`, "Read from pre-rewrite HaliKey MIDI firmware.");
+        setConnStatus(`Connected to ${transport.label} (Original MIDI firmware).`);
+        draft = createFullPresetFromConfig(deviceConfig, `Original ${profile.shortName} Firmware`, "Read from original HaliKey MIDI firmware.");
         draftDirty = false;
       } else {
         setConnStatus(`Connected to ${transport.label} (${profile.name}) · read ${state.recognizedCount} command entries.${warnSuffix}`);
@@ -1562,6 +1603,152 @@ export function initConfigurator({
       }
     } catch {
       // Expected if USB CDC disconnects immediately during /wipe reboot
+    }
+  });
+
+  // --- Built-in UF2 Firmware Updater Modal ---
+  let flasherDrive = null;
+  let flasherUf2 = null;
+
+  function logFlasher(line) {
+    const el = $("flasher-log");
+    const ts = new Date().toLocaleTimeString();
+    el.textContent += `[${ts}] ${line}\n`;
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function updateFlasherButtons() {
+    $("btn-flasher-write").disabled = !(flasherDrive && flasherUf2);
+  }
+
+  async function loadLatestUf2() {
+    $("flasher-error").textContent = "";
+    $("flasher-uf2-badge").textContent = "Fetching…";
+    try {
+      const uf2Url = activeReleaseEntry()?.schema?.artifacts?.uf2 || DEFAULT_UF2_URL;
+      flasherUf2 = await fetchUf2Binary(uf2Url, { onLog: logFlasher });
+      $("flasher-uf2-badge").textContent = `${flasherUf2.name} (${(flasherUf2.arrayBuffer.byteLength / 1024).toFixed(0)} KiB)`;
+      $("flasher-uf2-badge").className = "badge badge-accent";
+    } catch (err) {
+      flasherUf2 = null;
+      $("flasher-uf2-badge").textContent = "Fetch failed";
+      $("flasher-uf2-badge").className = "badge";
+      $("flasher-error").textContent = err?.message || "Could not download latest UF2. You can still load a local .uf2 file.";
+    }
+    updateFlasherButtons();
+  }
+
+  function openFirmwareFlasher() {
+    flasherDrive = null;
+    $("flasher-log").textContent = "";
+    $("flasher-error").textContent = "";
+    $("flasher-step-1").classList.remove("is-done");
+    $("flasher-step-2").classList.remove("is-done");
+    $("flasher-step-3").classList.remove("is-done");
+    $("flasher-bootsel-badge").textContent = transport?.kind === "webserial" ? `Connected (${transport.label})` : "Pick port";
+    $("flasher-drive-badge").textContent = "Not picked";
+    $("flasher-drive-badge").className = "badge";
+    const latest = releaseRegistry?.getLatestVersion?.() || "2026-12-21.0";
+    $("flasher-subtitle").innerHTML = `Latest unified firmware: <code>${latest}</code> — one <code>.uf2</code> works on HaliKey MIDI, MIDI+, and Pro (Chrome/Edge desktop).`;
+
+    if (!isFlasherSupported()) {
+      $("flasher-error").textContent = "Built-in USB drive writing requires Chrome or Edge on desktop. You can still download the .uf2 and drag-and-drop it onto the RPI-RP2 / RP2350 drive manually.";
+    }
+
+    $("dialog-firmware-flasher").showModal();
+    if (!flasherUf2) {
+      loadLatestUf2();
+    } else {
+      updateFlasherButtons();
+    }
+  }
+
+  $("btn-intro-flasher").addEventListener("click", openFirmwareFlasher);
+  $("btn-open-flasher").addEventListener("click", openFirmwareFlasher);
+  $("btn-flasher-close").addEventListener("click", () => $("dialog-firmware-flasher").close());
+  $("btn-flasher-refetch").addEventListener("click", loadLatestUf2);
+
+  $("btn-flasher-bootsel").addEventListener("click", async () => {
+    $("flasher-error").textContent = "";
+    $("flasher-bootsel-badge").textContent = "Rebooting…";
+    try {
+      if (transport?.kind === "webserial" && transport.connected) {
+        const useCmd = !deviceShowInfo?.legacyFirmware && supportsBootselCommand(deviceShowInfo?.firmware);
+        await transport.enterBootsel({ useCommand: useCmd, onLog: logFlasher });
+      } else {
+        await pickAndEnterBootselStandalone({ onLog: logFlasher });
+      }
+      $("flasher-bootsel-badge").textContent = "Sent — check for drive";
+      $("flasher-bootsel-badge").className = "badge badge-accent";
+      $("flasher-step-1").classList.add("is-done");
+    } catch (err) {
+      $("flasher-bootsel-badge").textContent = "Retry";
+      $("flasher-error").textContent = err?.message || "Could not trigger bootloader mode.";
+    }
+  });
+
+  $("btn-flasher-pick-drive").addEventListener("click", async () => {
+    $("flasher-error").textContent = "";
+    try {
+      const picked = await pickBootloaderDrive({ onLog: logFlasher });
+      flasherDrive = picked;
+      const label = picked.chip === "rp2350"
+        ? "RP2350 (HaliKey Pro)"
+        : picked.chip === "rp2040"
+          ? "RPI-RP2 (HaliKey MIDI)"
+          : picked.verified ? "Bootloader drive" : "Unverified folder";
+      $("flasher-drive-badge").textContent = picked.verified ? `${label} ✓` : `${label} (no INFO_UF2.TXT)`;
+      $("flasher-drive-badge").className = picked.verified ? "badge badge-accent" : "badge";
+      $("flasher-step-2").classList.toggle("is-done", picked.verified);
+      if (!picked.verified) {
+        $("flasher-error").textContent = "Selected folder does not contain INFO_UF2.TXT. Pick the root of the RPI-RP2 or RP2350 USB drive.";
+      }
+      updateFlasherButtons();
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        $("flasher-error").textContent = err?.message || "Drive selection failed.";
+      }
+    }
+  });
+
+  $("btn-flasher-local-uf2").addEventListener("click", () => $("file-flasher-uf2").click());
+  $("file-flasher-uf2").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    $("flasher-error").textContent = "";
+    try {
+      const buf = await file.arrayBuffer();
+      const check = validateUf2ForChip(buf, flasherDrive?.chip || null);
+      if (!check.ok) throw new Error(check.error);
+      flasherUf2 = { arrayBuffer: buf, name: file.name, families: check.families };
+      $("flasher-uf2-badge").textContent = `${file.name} (${(buf.byteLength / 1024).toFixed(0)} KiB)`;
+      $("flasher-uf2-badge").className = "badge badge-accent";
+      logFlasher(`Loaded local UF2: ${file.name} (${(buf.byteLength / 1024).toFixed(1)} KiB).`);
+    } catch (err) {
+      $("flasher-error").textContent = err?.message || "Invalid UF2 file.";
+    }
+    updateFlasherButtons();
+  });
+
+  $("btn-flasher-write").addEventListener("click", async () => {
+    if (!flasherDrive || !flasherUf2) return;
+    $("flasher-error").textContent = "";
+    $("btn-flasher-write").disabled = true;
+    try {
+      await writeUf2ToDrive({
+        dirHandle: flasherDrive.dirHandle,
+        chip: flasherDrive.chip,
+        arrayBuffer: flasherUf2.arrayBuffer,
+        filename: flasherUf2.name,
+        onLog: logFlasher,
+      });
+      $("flasher-step-3").classList.add("is-done");
+      setConnStatus("Firmware update written! Click Connect over USB… once your HaliKey finishes rebooting.");
+    } catch (err) {
+      $("flasher-error").textContent = err?.message || "Write failed.";
+    } finally {
+      updateFlasherButtons();
     }
   });
 

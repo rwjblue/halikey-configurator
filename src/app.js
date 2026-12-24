@@ -172,9 +172,9 @@ function renderDeviceBar() {
       releaseSelect.value = activeReleaseEntry.requestedVersion;
       const src = activeReleaseEntry.source;
       if (activeReleaseEntry.schema?.legacy) {
-        releaseBadge.textContent = "Legacy";
+        releaseBadge.textContent = "Original";
         releaseBadge.className = "badge";
-        releaseBadge.title = "Pre-rewrite HaliKey MIDI firmware";
+        releaseBadge.title = "Original HaliKey MIDI firmware (pre-2026-12)";
       } else if (src === "remote") {
         releaseBadge.textContent = "Release tree";
         releaseBadge.className = "badge badge-accent";
@@ -221,6 +221,7 @@ const simulator = initSimulator({
   virtualDevice,
   audioEngine,
   getActiveDevice: () => activeDeviceModel,
+  getActiveRelease: () => activeReleaseEntry,
   onLinkConfigurator: () => {
     switchView("configurator");
     configurator.connectVirtual();
@@ -262,9 +263,9 @@ $("btn-jump-serial").addEventListener("click", () => {
 releaseSelect.addEventListener("change", async () => {
   if (deviceLocked || activeDeviceModel === "serial") return;
   const version = releaseSelect.value;
-  const isLegacy = version === "legacy-midi";
-  activeReleaseEntry = await releaseRegistry.resolveRelease(version, { legacy: isLegacy });
-  if (isLegacy && activeDeviceModel !== "midi") {
+  const isOriginal = version === "original-midi" || version === "legacy-midi";
+  activeReleaseEntry = await releaseRegistry.resolveRelease(version, { legacy: isOriginal });
+  if (isOriginal && activeDeviceModel !== "midi") {
     activeDeviceModel = "midi";
     virtualDevice.setDeviceModel("midi", performance.now());
   }

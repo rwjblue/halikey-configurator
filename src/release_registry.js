@@ -12,8 +12,8 @@
 
 import { DEFAULT_FIRMWARE_VERSION, DEVICE_PROFILES } from "./model.js";
 
-export const DEFAULT_RELEASE_BASE_URL = "https://halibut-electronics.github.io/HaliKey-Firmware/releases";
-export const DEFAULT_FLASHER_BASE_URL = "https://halibut-electronics.github.io/HaliKey-Firmware/flasher";
+export const DEFAULT_RELEASE_BASE_URL = "https://halibut-electronics.github.io/HaliKey-Releases/releases";
+export const DEFAULT_FLASHER_BASE_URL = "https://halibut-electronics.github.io/HaliKey-Releases/flasher";
 
 /**
  * Bundled built-in release schemas used offline and as fallbacks until
@@ -51,11 +51,11 @@ export const BUNDLED_RELEASES = Object.freeze({
       },
     },
   }),
-  "legacy-midi": Object.freeze({
+  "original-midi": Object.freeze({
     schema: "halikey-release-schema-v1",
-    version: "legacy-midi",
-    label: "Original HaliKey MIDI (Pre-2026-12 Legacy)",
-    notes: "Original pre-rewrite HaliKey MIDI firmware (no messages or /map). Upgrade via HaliKey Firmware Updater for unified features.",
+    version: "original-midi",
+    label: "Original HaliKey MIDI Firmware (Pre-2026-12)",
+    notes: "Original HaliKey MIDI firmware before the unified rewrite (no stored CW messages or /map). Upgrade via the Firmware Updater for full unified features.",
     legacy: true,
     artifacts: {
       uf2: null,
@@ -201,7 +201,9 @@ export class ReleaseRegistry {
    * Tries <releaseBaseUrl>/<version>/schema.json first, then falls back to bundled.
    */
   async resolveRelease(version, { legacy = false } = {}) {
-    const requested = legacy ? "legacy-midi" : (String(version || "").trim() || DEFAULT_FIRMWARE_VERSION);
+    const requested = legacy || version === "legacy-midi" || version === "original-midi"
+      ? "original-midi"
+      : (String(version || "").trim() || DEFAULT_FIRMWARE_VERSION);
     if (this._schemaCache.has(requested)) {
       return this._schemaCache.get(requested);
     }

@@ -1,7 +1,7 @@
 # HaliKey Versioned Release Artifacts & Simulator Bridge Spec
 
 > **Flexible contract — happy to adapt!**  
-> Everything in this document is a concrete, ready-to-implement starting spec so you (or a coding agent) can add release artifacts to `HaliKey-Firmware` without guessing. **Nothing here is set in stone** — if a different file layout, JSON shape, C header signature, or build convention is cleaner for your firmware codebase, tell me and I will happily adapt the web configurator and simulator to match your side.
+> Everything in this document is a concrete, ready-to-implement starting spec so you (or a coding agent) can add release artifacts to `HaliKey-Releases` without guessing. **Nothing here is set in stone** — if a different file layout, JSON shape, C header signature, or build convention is cleaner for your firmware codebase, tell me and I will happily adapt the web configurator and simulator to match your side.
 
 ## Goals
 
@@ -15,10 +15,10 @@ You can implement **Part 1 + Part 2 (`index.json` + `schema.json`)** first — t
 
 ## Release Tree Directory Layout
 
-Recommended layout inside `Halibut-Electronics/HaliKey-Firmware` (or `static.electronics.halibut.com/HaliKey-Firmware/`):
+Recommended layout inside `Halibut-Electronics/HaliKey-Releases` (or `static.electronics.halibut.com/HaliKey-Releases/`):
 
 ```text
-HaliKey-Firmware/
+HaliKey-Releases/
 ├── flasher/
 │   ├── firmware-current.uf2
 │   └── built.js                     # existing: document.write("2026-12-17.0");
@@ -38,7 +38,7 @@ HaliKey-Firmware/
 
 ### CORS & Hosting Notes
 
-- **GitHub Pages** (`https://halibut-electronics.github.io/HaliKey-Firmware/releases/...`) automatically serves `Access-Control-Allow-Origin: *`, so the configurator can fetch `index.json`, `schema.json`, and `halikey-sim.js`/`.wasm` cross-origin with no extra configuration.
+- **GitHub Pages** (`https://halibut-electronics.github.io/HaliKey-Releases/releases/...`) automatically serves `Access-Control-Allow-Origin: *`, so the configurator can fetch `index.json`, `schema.json`, and `halikey-sim.js`/`.wasm` cross-origin with no extra configuration.
 - If hosted on `static.electronics.halibut.com`, serve `.json` as `application/json`, `.js` as `text/javascript`, and `.wasm` as `application/wasm` (with `Access-Control-Allow-Origin: *` if the configurator lives on another origin).
 - **Testing locally before publishing:** The configurator supports `?releaseBaseUrl=` (for `http://` / `https://` URLs) or `window.HALIKEY_CONFIG_BRANDING = { releaseBaseUrl: "..." }`. You can serve your local `releases/` folder with any static server and test immediately against the live site:
   ```text
@@ -424,9 +424,9 @@ In the browser simulator, `sim_hal_flash_save` / `sim_hal_flash_load` can simply
 
 ---
 
-## Agent Implementation Checklist (For `HaliKey-Firmware`)
+## Agent Implementation Checklist (For `HaliKey-Releases`)
 
-If you hand this document to a coding agent inside the `HaliKey-Firmware` repo, here is the exact sequence:
+If you hand this document to a coding agent inside the `HaliKey-Releases` repo, here is the exact sequence:
 
 1. **Emit `schema.json` from firmware definitions:**
    - Add a build/release script (e.g. `scripts/generate_release_schema.py` or a Makefile/CMake target) that reads your firmware's actual settings table, ranges, defaults, and input definitions for `pro`, `midi-plus`, and `midi`, and writes `releases/<version>/schema.json` conforming to [`schemas/release-schema-v1.json`](../schemas/release-schema-v1.json).
@@ -438,7 +438,7 @@ If you hand this document to a coding agent inside the `HaliKey-Firmware` repo, 
    - Add `sim/sim_hal.h` and `sim/sim_hal.c` (using the snippets above, or propose any tweaks that fit your code better).
    - Emit `releases/<version>/halikey-sim.js` + `halikey-sim.wasm` and populate `artifacts.js` / `artifacts.wasm` in `schema.json` and `index.json`.
 4. **Verify end-to-end against the live configurator:**
-   - Serve the `HaliKey-Firmware` root locally on port `8000` (with CORS enabled, e.g. `npx serve --cors .`) and open:
+   - Serve the `HaliKey-Releases` root locally on port `8000` (with CORS enabled, e.g. `npx serve --cors .`) and open:
      ```text
      https://rwjblue.github.io/halikey-configurator/?releaseBaseUrl=http://127.0.0.1:8000/releases
      ```

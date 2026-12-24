@@ -1,0 +1,247 @@
+/**
+ * Built-in browser UF2 Firmware Updater for HaliKey MIDI, MIDI+, and Pro.
+ *
+ * Implements the RP2040 / RP2350 UF2 flashing workflow directly inside the
+ * configurator (modeled on Halibut Electronics' RPI_Uploader v1.2 + unified
+ * `/bootsel` command):
+ *   1. Enter BOOTSEL mode via `/bootsel` (on 2026-12-21.0+) or 1200-bps touch.
+ *   2. Select and verify the `RPI-RP2` (MIDI/MIDI+) or `RP2350` (Pro) drive
+ *      using File System Access API (`INFO_UF2.TXT` board check).
+ *   3. Fetch `firmware-current.uf2` from Halibut Electronics' HaliKey-Releases
+ *      (or pick a local `.uf2`), validate UF2 magic & chip family IDs, and
+ *      write cleanly (handling Chrome's `.crswap` reboot-during-close race).
+ *
+ * Pure UF2 parsing helpers are DOM-free and unit-tested in Node.
+ */
+
+import { USB_PID_MIDI, USB_PID_PRO, USB_VID } from "./model.js";
+import { DEFAULT_FLASHER_BASE_URL, compareFirmwareVersions } from "./release_registry.js";
+
+export const DEFAULT_UF2_URL = `${DEFAULT_FLASHER_BASE_URL}/firmware-current.uf2`;
+
+const UF2_MAGIC_START0 = 0x0a324655; // "UF2\n"
+const UF2_MAGIC_START1 = 0x9e5d5157;
+const UF2_MAGIC_END = 0x0ab16f30;
+const UF2_FLAG_FAMILY_ID_PRESENT = 0x00002000;
+
+export const UF2_FAMILIES = Object.freeze({
+  rp2040: Object.freeze([0xe48bff56]),
+  rp2350: Object.freeze([0xe48bff59, 0xe48bff5a, 0xe48bff5b]), // ARM-S, RISC-V, ARM-NS
+});
+
+/**
+ * Parse a UF2 ArrayBuffer and return the Set of family IDs present,
+ * or null if the buffer is not a valid UF2 image.
+ */
+export function parseUf2Families(arrayBuffer) {
+  if (!arrayBuffer || arrayBuffer.byteLength < 512 || arrayBuffer.byteLength % 512 !== 0) {
+    return null;
+  }
+  const view = new DataView(arrayBuffer);
+  const families = new Set();
+  for (let off = 0; off < arrayBuffer.byteLength; off += 512) {
+    const m0 = view.getUint32(off + 0, true);
+    const m1 = view.getUint32(off + 4, true);
+    const mEnd = view.getUint32(off + 508, true);
+    if (m0 !== UF2_MAGIC_START0 || m1 !== UF2_MAGIC_START1 || mEnd !== UF2_MAGIC_END) {
+      return null;
+    }
+    const flags = view.getUint32(off + 8, true);
+    if (flags & UF2_FLAG_FAMILY_ID_PRESENT) {
+      families.add(view.getUint32(off + 28, true));
+    }
+  }
+  return families;
+}
+
+/**
+ * Detect chip family ('rp2040' | 'rp2350' | null) from INFO_UF2.TXT content.
+ */
+export function parseInfoUf2Chip(infoText) {
+  const text = String(infoText || "");
+  const board = (text.match(/Board-ID:\s*(\S+)/i) || [])[1] || "";
+  if (/RP2350/i.test(board) || /RP2350/i.test(text)) return "rp2350";
+  if (/RPI-RP2/i.test(board) || /RP2040/i.test(text) || /RPI-RP2/i.test(text)) return "rp2040";
+  return null;
+}
+
+/**
+ * Verify a UF2 ArrayBuffer is valid and compatible with `chip` (if known).
+ */
+export function validateUf2ForChip(arrayBuffer, chip = null) {
+  const families = parseUf2Families(arrayBuffer);
+  if (!families) {
+    return { ok: false, error: "File is not a valid UF2 firmware image (bad block size or magic bytes).", families: null };
+  }
+  if (chip && UF2_FAMILIES[chip] && families.size > 0) {
+    const supported = UF2_FAMILIES[chip].some((id) => families.has(id));
+    if (!supported) {
+      return {
+        ok: false,
+        error: `This UF2 file does not contain firmware blocks for ${chip.toUpperCase()}. Refusing to write.`,
+        families,
+      };
+    }
+  }
+  return { ok: true, error: null, families };
+}
+
+/**
+ * Determine whether a firmware version supports the `/bootsel` command (2026-12-21.0+).
+ */
+export function supportsBootselCommand(firmwareVersion) {
+  const cmp = compareFirmwareVersions(firmwareVersion, "2026-12-21.0");
+  return cmp !== null && cmp >= 0;
+}
+
+export function isFlasherSupported() {
+  return typeof window !== "undefined" && Boolean(window.showDirectoryPicker);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function waitForSerialReconnect(timeoutMs, sinceMs) {
+  if (typeof navigator === "undefined" || !navigator.serial) {
+    return Promise.resolve(false);
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      try { navigator.serial.removeEventListener("connect", onConnect); } catch {}
+      resolve(ok);
+    };
+    const onConnect = () => {
+      if (Date.now() >= sinceMs) finish(true);
+    };
+    navigator.serial.addEventListener("connect", onConnect);
+    setTimeout(() => finish(false), timeoutMs);
+  });
+}
+
+/**
+ * Trigger 1200-bps bootloader touch on a newly picked serial port (when not already connected).
+ */
+export async function pickAndEnterBootselStandalone({ onLog = null } = {}) {
+  if (typeof navigator === "undefined" || !navigator.serial) {
+    throw new Error("WebSerial is required to reboot into bootloader mode (use Chrome or Edge).");
+  }
+  onLog?.("Select your HaliKey serial port in the browser dialog…");
+  const port = await navigator.serial.requestPort({
+    filters: [
+      { usbVendorId: USB_VID, usbProductId: USB_PID_PRO },
+      { usbVendorId: USB_VID, usbProductId: USB_PID_MIDI },
+    ],
+  });
+  try {
+    onLog?.("Opening port at 1200 bps…");
+    await port.open({ baudRate: 1200 });
+    if (port.setSignals) {
+      try {
+        await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+        await sleep(20);
+        await port.setSignals({ dataTerminalReady: true, requestToSend: false });
+        await sleep(20);
+        await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      } catch (sigErr) {
+        onLog?.(`Note: signal toggle skipped (${sigErr?.message || sigErr}); device may still reboot.`);
+      }
+    }
+    await port.close();
+    onLog?.("1200-bps touch sent. Look for the RPI-RP2 (MIDI) or RP2350 (Pro) USB drive.");
+  } catch (err) {
+    const msg = String(err?.message || err).toLowerCase();
+    if (msg.includes("lost") || msg.includes("disconnected") || msg.includes("pipe") || msg.includes("transfer") || msg.includes("timed out")) {
+      onLog?.("Serial port disconnected during 1200-bps touch — board is entering BOOTSEL mode.");
+    } else {
+      throw err;
+    }
+  }
+}
+
+/**
+ * Prompt the user to pick the RPI-RP2 or RP2350 USB drive and verify INFO_UF2.TXT.
+ */
+export async function pickBootloaderDrive({ onLog = null } = {}) {
+  if (!isFlasherSupported()) {
+    throw new Error("Picking a USB drive requires Chrome or Edge (File System Access API).");
+  }
+  const dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+  let verified = false;
+  let chip = null;
+  let boardId = "";
+  try {
+    const infoHandle = await dirHandle.getFileHandle("INFO_UF2.TXT");
+    const infoText = await (await infoHandle.getFile()).text();
+    verified = true;
+    boardId = (infoText.match(/Board-ID:\s*(\S+)/i) || [])[1] || "";
+    chip = parseInfoUf2Chip(infoText);
+    onLog?.(`Verified bootloader drive (${boardId || chip || "UF2"}).`);
+  } catch {
+    try {
+      await dirHandle.getFileHandle("INDEX.HTM");
+      verified = true;
+      onLog?.("Found INDEX.HTM bootloader marker on selected drive.");
+    } catch {
+      onLog?.("Warning: INFO_UF2.TXT not found — make sure you picked the root of RPI-RP2 or RP2350.");
+    }
+  }
+  return { dirHandle, verified, chip, boardId };
+}
+
+/**
+ * Fetch a UF2 binary from URL and validate it.
+ */
+export async function fetchUf2Binary(url = DEFAULT_UF2_URL, { onLog = null } = {}) {
+  onLog?.(`Fetching firmware from ${url}…`);
+  const res = await fetch(url, { cache: "no-cache" });
+  if (!res.ok) throw new Error(`Failed to fetch UF2 (HTTP ${res.status}).`);
+  const arrayBuffer = await res.arrayBuffer();
+  const check = validateUf2ForChip(arrayBuffer);
+  if (!check.ok) throw new Error(check.error);
+  const name = (() => {
+    try { return new URL(url).pathname.split("/").pop() || "firmware.uf2"; } catch { return "firmware.uf2"; }
+  })();
+  onLog?.(`Fetched ${name} (${(arrayBuffer.byteLength / 1024).toFixed(1)} KiB, ${check.families.size} chip ${check.families.size === 1 ? "family" : "families"}).`);
+  return { arrayBuffer, name, families: check.families };
+}
+
+/**
+ * Write a validated UF2 image onto the selected bootloader drive.
+ * Handles the expected Chrome `.crswap` error when RP2040/RP2350 reboots mid-close.
+ */
+export async function writeUf2ToDrive({ dirHandle, chip = null, arrayBuffer, filename = "firmware.uf2", onLog = null }) {
+  const check = validateUf2ForChip(arrayBuffer, chip);
+  if (!check.ok) throw new Error(check.error);
+
+  const writeStart = Date.now();
+  let startedWriting = false;
+  try {
+    const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
+    const writable = await fileHandle.createWritable();
+    onLog?.(`Writing ${(arrayBuffer.byteLength / 1024).toFixed(1)} KiB to ${filename}…`);
+    startedWriting = true;
+    await writable.write(arrayBuffer);
+    await writable.close();
+    onLog?.("UF2 written cleanly! Your HaliKey should reboot now.");
+    return { ok: true, confirmedReboot: true };
+  } catch (err) {
+    if (startedWriting) {
+      onLog?.(`Drive disconnected during finish (${err?.name || "Error"}: ${err?.message || err}) — usually means the board already flashed and rebooted! Waiting up to 15s for USB serial to reappear…`);
+      const back = await waitForSerialReconnect(15000, writeStart);
+      if (back) {
+        onLog?.("HaliKey reconnected over USB serial — firmware update succeeded!");
+        return { ok: true, confirmedReboot: true };
+      }
+      onLog?.("UF2 was sent, though no USB reconnect event arrived within 15s. If the drive disappeared and the LED flashed R→G→B, the update succeeded!");
+      return { ok: true, confirmedReboot: false };
+    }
+    const hint = String(err?.message || "").toLowerCase().includes("security")
+      ? " On macOS, check System Settings → Privacy & Security → Files and Folders → allow Chrome/Edge access to Removable Volumes."
+      : "";
+    throw new Error(`Failed to write UF2: ${err?.message || err}.${hint}`);
+  }
+}
