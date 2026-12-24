@@ -2,6 +2,12 @@
 
 This site deploys continuously from `main` without versioned releases. Notable user-facing changes are recorded below by date (newest first).
 
+## 2026-12-24
+
+### Changed
+
+- Renamed repository and GitHub Pages URL from `halikey-pro-configurator` to `halikey-configurator` (`https://rwjblue.github.io/halikey-configurator/`) to reflect full HaliKey family support (Pro, MIDI+, MIDI, and Serial).
+
 ## 2026-12-21
 
 ### Added

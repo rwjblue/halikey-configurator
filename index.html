@@ -7,20 +7,20 @@
   <meta name="description" content="Unofficial web configurator, preset manager, and interactive simulator for Halibut Electronics HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI. Supports offline JSON and /dump presets, versioned firmware schemas, USB WebSerial, and live simulation." />
   <meta name="theme-color" content="#000e38" />
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
-  <link rel="canonical" href="https://rwjblue.github.io/halikey-pro-configurator/" />
+  <link rel="canonical" href="https://rwjblue.github.io/halikey-configurator/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="HaliKey Configurator (Unofficial · N1RWJ)" />
-  <meta property="og:title" content="HaliKey Web Configurator &amp; Simulator (Pro · MIDI+ · MIDI)" />
-  <meta property="og:description" content="Unofficial community prototype by Rob (N1RWJ): configure HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI offline or over USB WebSerial, with versioned firmware release schemas and an interactive hardware simulator." />
-  <meta property="og:url" content="https://rwjblue.github.io/halikey-pro-configurator/" />
-  <meta property="og:image" content="https://rwjblue.github.io/halikey-pro-configurator/assets/og-card.png" />
+  <meta property="og:title" content="HaliKey Web Configurator &amp; Simulator (Pro · MIDI+ · MIDI · Serial)" />
+  <meta property="og:description" content="Unofficial community prototype by Rob (N1RWJ): configure HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI offline or over USB WebSerial, plus HaliKey Serial pinouts, versioned firmware release schemas, and an interactive hardware simulator." />
+  <meta property="og:url" content="https://rwjblue.github.io/halikey-configurator/" />
+  <meta property="og:image" content="https://rwjblue.github.io/halikey-configurator/assets/og-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI Web Configurator and Interactive Simulator preview card" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="HaliKey Web Configurator &amp; Simulator (Pro · MIDI+ · MIDI)" />
   <meta name="twitter:description" content="Plan TRRS/TRS input remappings, keyer timing, sidetone, and CW messages offline or over USB Serial for HaliKey Pro, MIDI+, and MIDI." />
-  <meta name="twitter:image" content="https://rwjblue.github.io/halikey-pro-configurator/assets/og-card.png" />
+  <meta name="twitter:image" content="https://rwjblue.github.io/halikey-configurator/assets/og-card.png" />
   <meta name="twitter:image:alt" content="HaliKey Pro and HaliKey MIDI/MIDI+ Web Configurator preview card" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -67,7 +67,7 @@
 
       <div class="header-actions">
         <span class="status-pill" id="header-connection-pill" data-state="offline">Offline</span>
-        <a class="btn-icon" id="header-repo-link" href="https://github.com/rwjblue/halikey-pro-configurator" target="_blank" rel="noopener" title="View source code and issues on GitHub">
+        <a class="btn-icon" id="header-repo-link" href="https://github.com/rwjblue/halikey-configurator" target="_blank" rel="noopener" title="View source code and issues on GitHub">
           GitHub ↗
         </a>
         <div class="theme-switch" role="group" aria-label="Color theme">
@@ -99,7 +99,7 @@
       <span>
         Built by <strong>Rob (N1RWJ)</strong> as a community project — <strong>not affiliated with or endorsed by Halibut Electronics</strong>.
         Covers <strong>HaliKey Pro</strong>, <strong>HaliKey MIDI+</strong>, and <strong>HaliKey MIDI</strong> from the public User's Guides; live USB Serial is pending bench verification.
-        <a href="https://github.com/rwjblue/halikey-pro-configurator" target="_blank" rel="noopener">Source &amp; roadmap on GitHub ↗</a>
+        <a href="https://github.com/rwjblue/halikey-configurator" target="_blank" rel="noopener">Source &amp; roadmap on GitHub ↗</a>
       </span>
     </aside>
 
@@ -155,7 +155,7 @@
           <a id="link-user-guide" href="https://halibut-electronics.github.io/HaliKey-Firmware/HaliKey%20Pro%20User%20Guide.pdf" target="_blank" rel="noopener">User Guide (PDF) ↗</a>
           <a href="https://halibut-electronics.github.io/HaliKey-Firmware/flasher/" target="_blank" rel="noopener">Firmware Flasher ↗</a>
           <a id="link-product-page" href="https://electronics.halibut.com/product/halikey-pro/" target="_blank" rel="noopener">Product Page ↗</a>
-          <a href="https://github.com/rwjblue/halikey-pro-configurator" target="_blank" rel="noopener">GitHub Repo ↗</a>
+          <a href="https://github.com/rwjblue/halikey-configurator" target="_blank" rel="noopener">GitHub Repo ↗</a>
         </div>
       </div>
 
@@ -719,11 +719,11 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div id="footer-brand">
-        <strong>Unofficial Community Project</strong> by <a href="https://github.com/rwjblue/halikey-pro-configurator" target="_blank" rel="noopener">Rob (N1RWJ / rwjblue)</a> · Not affiliated with or endorsed by Halibut Electronics
+        <strong>Unofficial Community Project</strong> by <a href="https://github.com/rwjblue/halikey-configurator" target="_blank" rel="noopener">Rob (N1RWJ / rwjblue)</a> · Not affiliated with or endorsed by Halibut Electronics
       </div>
       <div class="small">
         Zero-build static web app · Runs 100% locally in your browser ·
-        <a href="https://github.com/rwjblue/halikey-pro-configurator" target="_blank" rel="noopener">GitHub Repo ↗</a> ·
+        <a href="https://github.com/rwjblue/halikey-configurator" target="_blank" rel="noopener">GitHub Repo ↗</a> ·
         <a href="https://electronics.halibut.com/" target="_blank" rel="noopener">Halibut Electronics ↗</a>
       </div>
     </div>

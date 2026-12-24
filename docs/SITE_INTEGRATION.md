@@ -7,7 +7,7 @@ This guide covers how to host and wire the **HaliKey Pro Web Configurator & Simu
 The app is intentionally **zero-build and 100% static**:
 
 - No bundler, no npm runtime dependencies, no backend API, and no cookies or tracking.
-- All asset and module imports use relative `./` paths, so the app runs cleanly from a root domain (`/`) **or** any subpath (such as `/HaliKey-Pro/` or `/halikey-pro-configurator/`).
+- All asset and module imports use relative `./` paths, so the app runs cleanly from a root domain (`/`) **or** any subpath (such as `/HaliKey-Config/` or `/halikey-configurator/`).
 - Only these four paths are required in production:
 
 ```text

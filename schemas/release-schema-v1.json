@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rwjblue.github.io/halikey-pro-configurator/schemas/release-schema-v1.json",
+  "$id": "https://rwjblue.github.io/halikey-configurator/schemas/release-schema-v1.json",
   "title": "HaliKey Release Schema v1",
   "description": "Per-firmware release artifact published at <releaseBaseUrl>/<version>/schema.json so the web configurator and simulator automatically match older and newer HaliKey firmware releases.",
   "type": "object",

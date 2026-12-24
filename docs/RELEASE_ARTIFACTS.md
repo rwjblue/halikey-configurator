@@ -42,7 +42,7 @@ HaliKey-Firmware/
 - If hosted on `static.electronics.halibut.com`, serve `.json` as `application/json`, `.js` as `text/javascript`, and `.wasm` as `application/wasm` (with `Access-Control-Allow-Origin: *` if the configurator lives on another origin).
 - **Testing locally before publishing:** The configurator supports `?releaseBaseUrl=` (for `http://` / `https://` URLs) or `window.HALIKEY_CONFIG_BRANDING = { releaseBaseUrl: "..." }`. You can serve your local `releases/` folder with any static server and test immediately against the live site:
   ```text
-  https://rwjblue.github.io/halikey-pro-configurator/?releaseBaseUrl=http://127.0.0.1:8000/releases
+  https://rwjblue.github.io/halikey-configurator/?releaseBaseUrl=http://127.0.0.1:8000/releases
   ```
 
 ---
@@ -440,7 +440,7 @@ If you hand this document to a coding agent inside the `HaliKey-Firmware` repo, 
 4. **Verify end-to-end against the live configurator:**
    - Serve the `HaliKey-Firmware` root locally on port `8000` (with CORS enabled, e.g. `npx serve --cors .`) and open:
      ```text
-     https://rwjblue.github.io/halikey-pro-configurator/?releaseBaseUrl=http://127.0.0.1:8000/releases
+     https://rwjblue.github.io/halikey-configurator/?releaseBaseUrl=http://127.0.0.1:8000/releases
      ```
    - Confirm the **Firmware release** dropdown lists your releases and the provenance badge changes from `Bundled` to **`Release tree`**.
    - Switch between **HaliKey Pro**, **HaliKey MIDI+**, and **HaliKey MIDI** and confirm settings, defaults, and inputs match your firmware.
