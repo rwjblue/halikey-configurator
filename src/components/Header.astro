@@ -1,3 +1,7 @@
+---
+import { getBuildSiteConfig } from "../lib/site_config.ts";
+const site = getBuildSiteConfig();
+---
 <header class="site-header">
   <div class="header-inner">
     <div class="brand">
@@ -13,9 +17,9 @@
         <div>
           <div class="brand-title-row">
             <span class="brand-title">HaliKey</span>
-            <span class="unofficial-badge" id="unofficial-badge" title="Unofficial community project by Rob N1RWJ — not affiliated with or endorsed by Halibut Electronics">Unofficial · N1RWJ</span>
+            <span class="unofficial-badge" id="unofficial-badge" hidden={site.isOfficial} title="Unofficial community project by Rob N1RWJ — not affiliated with or endorsed by Halibut Electronics">Unofficial · N1RWJ</span>
           </div>
-          <div class="brand-sub" id="brand-subtitle">Configurator &amp; Simulator · Pro, MIDI, &amp; Serial</div>
+          <div class="brand-sub" id="brand-subtitle">{site.isOfficial ? "Halibut Electronics · Configurator & Simulator" : "Configurator & Simulator · Pro, MIDI, & Serial"}</div>
         </div>
       </button>
     </div>
@@ -31,7 +35,7 @@
 
     <div class="header-actions">
       <span class="status-pill" id="header-connection-pill" data-state="offline">Offline</span>
-      <a class="btn-icon" id="header-repo-link" href="https://github.com/rwjblue/halikey-configurator" target="_blank" rel="noopener" title="View source code and issues on GitHub">
+      <a class="btn-icon" id="header-repo-link" href={site.repoUrl} target="_blank" rel="noopener" title="View source code and issues on GitHub">
         GitHub ↗
       </a>
       <div class="theme-switch" role="group" aria-label="Color theme">

@@ -1,11 +1,19 @@
+---
+import { getBuildSiteConfig } from "../lib/site_config.ts";
+const site = getBuildSiteConfig();
+---
 <footer class="site-footer">
   <div class="footer-inner">
     <div id="footer-brand">
-      <strong>Unofficial Community Project</strong> by <a href="https://github.com/rwjblue/halikey-configurator" target="_blank" rel="noopener">Rob (N1RWJ / rwjblue)</a> · Not affiliated with or endorsed by Halibut Electronics
+      {site.isOfficial ? (
+        <><strong>Halibut Electronics</strong> · HaliKey Web Configurator &amp; Simulator (Pro · MIDI · Serial)</>
+      ) : (
+        <><strong>Unofficial Community Project</strong> by <a href={site.repoUrl} target="_blank" rel="noopener">Rob (N1RWJ / rwjblue)</a> · Not affiliated with or endorsed by Halibut Electronics</>
+      )}
     </div>
     <div class="small">
       Static web app · Runs 100% locally in your browser ·
-      <a href="https://github.com/rwjblue/halikey-configurator" target="_blank" rel="noopener">GitHub Repo ↗</a> ·
+      <a id="footer-repo-link" href={site.repoUrl} target="_blank" rel="noopener">GitHub Repo ↗</a> ·
       <a href="https://electronics.halibut.com/" target="_blank" rel="noopener">Halibut Electronics ↗</a>
     </div>
   </div>

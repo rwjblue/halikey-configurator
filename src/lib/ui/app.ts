@@ -10,6 +10,7 @@
 
 import { DEFAULT_FIRMWARE_VERSION, getDeviceProfile, resolveUrlParams } from "../model.ts";
 import { BUNDLED_RELEASES, ReleaseRegistry } from "../release_registry.ts";
+import { isOfficialHostname } from "../site_config.ts";
 import { VirtualHaliKeyPro } from "../sim/virtual_device.ts";
 import { HaliKeyAudioEngine } from "../sim/audio_engine.ts";
 import { initConfigurator } from "./configurator.ts";
@@ -17,17 +18,28 @@ import { initSimulator } from "./simulator.ts";
 
 const $ = (id: string) => document.getElementById(id) as any;
 
-// Optional branding & release-tree override (mirroring SmittyHalibut/RPI_Uploader branding.js).
+// Optional branding & release-tree override (mirroring SmittyHalibut/RPI_Uploader branding.js),
+// plus automatic official mode when built under Halibut-Electronics or hosted on *.halibut.com / halibut-electronics.github.io.
 const branding = globalThis.HALIKEY_CONFIG_BRANDING || {};
 if (branding.repoUrl) {
-  $("header-repo-link").href = branding.repoUrl;
+  for (const id of ["header-repo-link", "intro-repo-link", "footer-repo-link"]) {
+    const el = $(id);
+    if (el) el.href = branding.repoUrl;
+  }
 }
-if (branding.official) {
+const isOfficial =
+  branding.official === true ||
+  (branding.official !== false && (
+    document.documentElement.getAttribute("data-official") === "1" ||
+    isOfficialHostname(window.location.hostname)
+  ));
+if (isOfficial) {
+  document.documentElement.setAttribute("data-official", "1");
   $("unofficial-badge").hidden = true;
   $("unofficial-banner").hidden = true;
   $("brand-subtitle").textContent = branding.subtitle || "Halibut Electronics · Configurator & Simulator";
-  document.title = branding.title || "HaliKey Configurator & Simulator — Halibut Electronics";
-  $("footer-brand").innerHTML = "<strong>Halibut Electronics</strong> · HaliKey Web Configurator &amp; Simulator (Pro · MIDI+ · MIDI · Serial)";
+  document.title = branding.title || "HaliKey Configurator & Simulator (Pro · MIDI · Serial) — Halibut Electronics";
+  $("footer-brand").innerHTML = "<strong>Halibut Electronics</strong> · HaliKey Web Configurator &amp; Simulator (Pro · MIDI · Serial)";
 } else {
   const DISMISS_KEY = "halikey-unofficial-banner-dismissed";
   if (localStorage.getItem(DISMISS_KEY) === "1") {
@@ -35,6 +47,7 @@ if (branding.official) {
   }
   $("btn-dismiss-unofficial")?.addEventListener("click", () => {
     $("unofficial-banner").hidden = true;
+    document.documentElement.setAttribute("data-banner-dismissed", "1");
     try { localStorage.setItem(DISMISS_KEY, "1"); } catch {}
   });
 }

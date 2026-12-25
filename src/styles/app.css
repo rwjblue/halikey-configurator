@@ -96,7 +96,9 @@
 html { scroll-behavior: smooth; }
 
 /* Prevent first-paint flashes before app.ts hydrates */
-:root[data-banner-dismissed="1"] #unofficial-banner { display: none; }
+:root[data-banner-dismissed="1"] #unofficial-banner,
+:root[data-official="1"] #unofficial-banner,
+:root[data-official="1"] #unofficial-badge { display: none; }
 :root[data-initial-view="configurator"] #view-launchpad,
 :root[data-initial-view="simulator"] #view-launchpad { display: none; }
 

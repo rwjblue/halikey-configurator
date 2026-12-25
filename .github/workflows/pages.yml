@@ -28,9 +28,15 @@ jobs:
           version: 2026.12.2
           install_args: node
       - run: npm ci
+      - uses: actions/configure-pages@v5
+        id: pages
       - run: mise run check
       - run: mise run stage
-      - uses: actions/configure-pages@v5
+        env:
+          ASTRO_BASE: ${{ steps.pages.outputs.base_path || '/' }}
+          PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}
+          PUBLIC_REPO_URL: https://github.com/${{ github.repository }}
+          PUBLIC_IS_OFFICIAL: ${{ github.repository_owner == 'Halibut-Electronics' && 'true' || 'false' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

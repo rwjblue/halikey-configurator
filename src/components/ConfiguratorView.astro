@@ -1,8 +1,10 @@
 ---
 import { DEVICE_CATALOG, DEVICE_LIST } from "../data/devices/index.ts";
+import { getBuildSiteConfig } from "../lib/site_config.ts";
 import SerialReference from "./SerialReference.astro";
 
 const pro = DEVICE_CATALOG.pro;
+const site = getBuildSiteConfig();
 ---
 <section id="view-configurator" class="view-section" aria-label="HaliKey Configurator" hidden>
   <div class="workspace-bar" id="workspace-bar">
@@ -46,7 +48,7 @@ const pro = DEVICE_CATALOG.pro;
       <a id="link-user-guide" href={pro.userGuideUrl} target="_blank" rel="noopener">{pro.userGuideLabel} ↗</a>
       <button type="button" class="link-btn" id="btn-intro-flasher">Firmware Updater</button>
       <a id="link-product-page" href={pro.productUrl} target="_blank" rel="noopener">{pro.productLabel} ↗</a>
-      <a href="https://github.com/rwjblue/halikey-configurator" target="_blank" rel="noopener">GitHub Repo ↗</a>
+      <a id="intro-repo-link" href={site.repoUrl} target="_blank" rel="noopener">GitHub Repo ↗</a>
     </div>
   </div>
 
