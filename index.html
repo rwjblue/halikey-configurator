@@ -1026,7 +1026,12 @@
               <h2 id="sim-monitor-heading">MoMIDI Output Monitor</h2>
               <p class="small muted" id="sim-monitor-desc">Live MIDI Note events sent by the simulated HaliKey (Notes 20/21 paddles, 30 straight key / messages, 31 PTT).</p>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-midi-clear">Clear</button>
+            <div class="row midi-monitor-actions">
+              <span class="badge" id="sim-midi-count">0 events</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-midi-pause" aria-pressed="false">Pause</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-midi-copy">Copy</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-midi-clear">Clear</button>
+            </div>
           </div>
           <div class="midi-state-pills" id="sim-midi-pills">
             <span class="midi-pill" data-role="dit">Note 20 · Left Paddle</span>
@@ -1039,7 +1044,10 @@
             <span class="midi-pill" data-serial-line="dsr">DSR · Ring (Right Paddle)</span>
             <span class="midi-pill" data-serial-line="dcd">DCD · Ring (Right Paddle)</span>
           </div>
-          <pre id="sim-midi-log" class="terminal-log"></pre>
+          <div class="midi-monitor-shell">
+            <div id="sim-midi-log" class="midi-monitor-log" role="log" aria-live="off"></div>
+            <button type="button" class="btn btn-secondary btn-sm midi-jump-btn" id="btn-sim-midi-jump" hidden>Jump to latest ↓</button>
+          </div>
         </section>
 
         <section class="card" id="sim-cli-card" aria-label="Simulator Serial Console">

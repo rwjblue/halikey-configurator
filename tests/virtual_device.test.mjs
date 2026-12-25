@@ -175,3 +175,20 @@ test("VirtualHaliKey simulates original pre-rewrite MIDI /show output cleanly", 
   assert.match(show, /PTT:\s+On/i);
   assert.match(dev.execCommand("/dump", 1060), /Error:/);
 });
+
+test("VirtualHaliKeyPro midiEventSeq stays monotonic after midiLog ring buffer wraps", () => {
+  const dev = new VirtualHaliKeyPro({ now: 1000, deviceModel: "midi-plus" });
+  let t = 1100;
+  for (let i = 0; i < 160; i++) {
+    dev.setInput("paddle-tip", true, t);
+    dev.step(t + 1);
+    t += 20;
+    dev.setInput("paddle-tip", false, t);
+    dev.step(t + 1);
+    t += 20;
+  }
+  assert.equal(dev.midiEventSeq, 320);
+  assert.equal(dev.midiLog.length, 250);
+  assert.equal(dev.midiLog[dev.midiLog.length - 1].seq, 320);
+  assert.equal(dev.midiLog[0].seq, 71);
+});

@@ -79,6 +79,7 @@ export class WasmHaliKeyDevice {
     this._serialBuffer = [];
     this.consoleLog = [];
     this.midiLog = [];
+    this.midiEventSeq = 0;
     this.midiState = { dit: false, dah: false, straight: false, ptt: false };
     this.audioState = { keyDown: false, freq: 600, rampMs: 5, rxGain: 0.72, sidetoneGain: 0.55 };
     this.oledText = { topLeft: "HaliKey", bottomLeft: "", right: "" };
@@ -95,8 +96,8 @@ export class WasmHaliKeyDevice {
       midiNote: (note, on, deltaMs) => {
         const role = NOTE_TO_ROLE[note] || `note${note}`;
         if (role in this.midiState) this.midiState[role] = Boolean(on);
-        this.midiLog.push({ note, role, on: Boolean(on), deltaMs: deltaMs ?? null });
-        if (this.midiLog.length > 200) this.midiLog.shift();
+        this.midiLog.push({ seq: ++this.midiEventSeq, note, role, on: Boolean(on), deltaMs: deltaMs ?? null });
+        if (this.midiLog.length > 250) this.midiLog.shift();
       },
       audio: (state) => {
         if (state && typeof state === "object") {

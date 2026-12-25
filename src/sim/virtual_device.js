@@ -132,6 +132,7 @@ export class VirtualHaliKeyPro {
     this.sidetoneActive = false;
     this.lastMidiEventTime = now;
     this.midiLog = [];
+    this.midiEventSeq = 0;
     this.consoleLog = [];
 
     this.menu = {
@@ -167,6 +168,7 @@ export class VirtualHaliKeyPro {
     this.savedConfig.device = nextModel;
     this.pressedInputs = Object.fromEntries(DIGITAL_INPUT_IDS.map((id) => [id, false]));
     this.midiLog = [];
+    this.midiEventSeq = 0;
     this.boot(now);
     this._emit("model");
   }
@@ -693,13 +695,14 @@ export class VirtualHaliKeyPro {
         const deltaMs = Math.max(0, Math.round(now - this.lastMidiEventTime));
         this.lastMidiEventTime = now;
         this.midiLog.push({
+          seq: ++this.midiEventSeq,
           time: now,
           note: noteMap[key],
           role: key,
           on: pressed,
           deltaMs: s.timing ? deltaMs : null,
         });
-        if (this.midiLog.length > 80) this.midiLog.shift();
+        if (this.midiLog.length > 250) this.midiLog.shift();
         this._emit("midi");
       }
     }

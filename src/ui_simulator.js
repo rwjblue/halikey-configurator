@@ -16,13 +16,141 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
   let audioOn = false;
   let ctrlPaddles = false;
   let midiAccess = null;
-  let lastRenderedMidiLen = 0;
+  let lastRenderedMidiSeq = -1;
   let lastRenderedCliLen = 0;
+  let midiPaused = false;
+  let midiAutoScroll = true;
+  let serialEventSeq = 0;
   let mountedDeviceModel = null;
   let panel = null;
   const latchedInputs = new Set();
   const serialLines = { tip: false, ring: false };
   const serialLog = [];
+
+  const ROLE_LABELS = {
+    dit: "Note 20 · Left Paddle",
+    dah: "Note 21 · Right Paddle",
+    straight: "Note 30 · Straight Key / Msg",
+    ptt: "Note 31 · PTT",
+  };
+
+  function updateMidiMonitorControls(totalCount, unseenCount = 0) {
+    const countEl = $("sim-midi-count");
+    if (countEl) {
+      const base = `${totalCount} ${totalCount === 1 ? "event" : "events"}`;
+      countEl.textContent = midiPaused
+        ? (unseenCount > 0 ? `Paused · ${base} (+${unseenCount})` : `Paused · ${base}`)
+        : base;
+      countEl.className = midiPaused ? "badge badge-warn" : "badge";
+    }
+    const pauseBtn = $("btn-sim-midi-pause");
+    if (pauseBtn) {
+      pauseBtn.textContent = midiPaused ? "Resume" : "Pause";
+      pauseBtn.setAttribute("aria-pressed", String(midiPaused));
+    }
+    const jumpBtn = $("btn-sim-midi-jump");
+    if (jumpBtn) {
+      jumpBtn.hidden = !midiPaused && midiAutoScroll;
+      jumpBtn.textContent = midiPaused
+        ? `Resume & jump to latest${unseenCount > 0 ? ` (+${unseenCount})` : ""} ↓`
+        : "Jump to latest ↓";
+    }
+  }
+
+  function makeLogRow({ seq, on, label, role, detail }) {
+    const row = document.createElement("div");
+    row.className = "midi-log-row";
+
+    const seqEl = document.createElement("span");
+    seqEl.className = "midi-log-seq";
+    seqEl.textContent = `#${String(seq).padStart(3, "0")}`;
+
+    const stateEl = document.createElement("span");
+    stateEl.className = `midi-log-state ${on ? "is-on" : "is-off"}`;
+    stateEl.textContent = on ? "ON" : "OFF";
+
+    const noteEl = document.createElement("span");
+    noteEl.className = "midi-log-note";
+    if (role) noteEl.dataset.role = role;
+    noteEl.textContent = label;
+
+    const deltaEl = document.createElement("span");
+    deltaEl.className = "midi-log-delta";
+    deltaEl.textContent = detail;
+
+    row.append(seqEl, stateEl, noteEl, deltaEl);
+    return row;
+  }
+
+  function renderMonitorLog({ force = false } = {}) {
+    const logEl = $("sim-midi-log");
+    if (!logEl) return;
+    const isSerial = currentSimDeviceId() === "serial";
+    const totalCount = isSerial ? serialEventSeq : (virtualDevice.midiEventSeq || virtualDevice.midiLog.length);
+
+    if (midiPaused && !force) {
+      const unseen = Math.max(0, totalCount - Math.max(0, lastRenderedMidiSeq));
+      updateMidiMonitorControls(totalCount, unseen);
+      return;
+    }
+
+    const entries = isSerial ? serialLog : virtualDevice.midiLog;
+    const prevScrollTop = logEl.scrollTop;
+    const frag = document.createDocumentFragment();
+
+    if (entries.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "midi-monitor-empty";
+      empty.textContent = isSerial
+        ? "Press Tip or Ring above to watch live RS-232 CTS / DSR / DCD transitions."
+        : "Press a paddle, key, or /sendmsg to watch live MoMIDI Note events.";
+      frag.append(empty);
+    } else {
+      for (const ev of entries) {
+        if (isSerial) {
+          frag.append(makeLogRow({
+            seq: ev.seq,
+            on: ev.on,
+            label: ev.label,
+            role: ev.role,
+            detail: ev.detail,
+          }));
+        } else {
+          const roleText = ROLE_LABELS[ev.role] || `Note ${ev.note} · ${ev.role}`;
+          const detail = ev.deltaMs !== null && ev.deltaMs !== undefined ? `Δ ${ev.deltaMs} ms` : "—";
+          frag.append(makeLogRow({
+            seq: ev.seq ?? 0,
+            on: ev.on,
+            label: roleText,
+            role: ev.role,
+            detail,
+          }));
+        }
+      }
+    }
+
+    logEl.textContent = "";
+    logEl.append(frag);
+    lastRenderedMidiSeq = totalCount;
+    if (midiAutoScroll) {
+      logEl.scrollTop = logEl.scrollHeight;
+    } else {
+      logEl.scrollTop = prevScrollTop;
+    }
+    updateMidiMonitorControls(totalCount, 0);
+  }
+
+  function formatMonitorPlainText() {
+    const isSerial = currentSimDeviceId() === "serial";
+    if (isSerial) {
+      return serialLog.map((ev) => `#${String(ev.seq).padStart(3, "0")}  ${ev.on ? "ON " : "OFF"}  ${ev.label.padEnd(10, " ")}  ${ev.detail}`).join("\n");
+    }
+    return virtualDevice.midiLog.map((ev) => {
+      const type = ev.on ? "Note ON " : "Note OFF";
+      const delta = ev.deltaMs !== null && ev.deltaMs !== undefined ? `  Δ=${String(ev.deltaMs).padStart(4, " ")} ms` : "";
+      return `#${String(ev.seq ?? 0).padStart(3, "0")}  ${type}  Note ${String(ev.note).padStart(2, " ")} (${ev.role.padEnd(8, " ")})${delta}`;
+    }).join("\n");
+  }
 
   const padButtons = [...document.querySelectorAll(".key-pad")];
 
@@ -48,14 +176,26 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
     if (currentSimDeviceId() === "serial") {
       if (inputId === "paddle-tip" && serialLines.tip !== down) {
         serialLines.tip = down;
-        serialLog.push(`CTS       ${down ? "ASSERTED (LOW)" : "RELEASED      "}  ← Tip (Left Paddle / PTT)`);
-        $("sim-midi-log").textContent = serialLog.slice(-40).join("\n");
-        $("sim-midi-log").scrollTop = $("sim-midi-log").scrollHeight;
+        serialLog.push({
+          seq: ++serialEventSeq,
+          on: down,
+          role: "cts",
+          label: "CTS (Tip)",
+          detail: down ? "ASSERTED (LOW) · Left / PTT" : "RELEASED · Left / PTT",
+        });
+        if (serialLog.length > 250) serialLog.shift();
+        renderMonitorLog();
       } else if (inputId === "paddle-ring" && serialLines.ring !== down) {
         serialLines.ring = down;
-        serialLog.push(`DSR + DCD ${down ? "ASSERTED (LOW)" : "RELEASED      "}  ← Ring (Right Paddle)`);
-        $("sim-midi-log").textContent = serialLog.slice(-40).join("\n");
-        $("sim-midi-log").scrollTop = $("sim-midi-log").scrollHeight;
+        serialLog.push({
+          seq: ++serialEventSeq,
+          on: down,
+          role: "dsr",
+          label: "DSR + DCD (Ring)",
+          detail: down ? "ASSERTED (LOW) · Right" : "RELEASED · Right",
+        });
+        if (serialLog.length > 250) serialLog.shift();
+        renderMonitorLog();
       }
       return;
     }
@@ -109,11 +249,8 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
       ? "Live FTDI RS-232 flow-control transitions (Tip → CTS for Left Paddle/PTT; Ring → DSR & DCD for Right Paddle)."
       : "Live MIDI Note events sent by the simulated HaliKey (Notes 20/21 paddles, 30 straight key / messages, 31 PTT).";
 
-    if (isSerial) {
-      $("sim-midi-log").textContent = serialLog.slice(-40).join("\n");
-    } else {
-      lastRenderedMidiLen = -1;
-    }
+    lastRenderedMidiSeq = -1;
+    renderMonitorLog({ force: true });
 
     for (const pad of padButtons) {
       pad.hidden = !profile.digitalInputs.includes(pad.dataset.input);
@@ -359,12 +496,60 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
     onLinkConfigurator();
   });
 
-  // MoMIDI / Serial log clear & Virtual Serial Console
+  // MoMIDI / Serial log controls (Pause, Copy, Clear, Auto-scroll stickiness)
+  $("sim-midi-log").addEventListener("scroll", () => {
+    const logEl = $("sim-midi-log");
+    const distFromBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight;
+    const atBottom = distFromBottom <= 14;
+    if (atBottom !== midiAutoScroll) {
+      midiAutoScroll = atBottom;
+      const isSerial = currentSimDeviceId() === "serial";
+      const total = isSerial ? serialEventSeq : (virtualDevice.midiEventSeq || virtualDevice.midiLog.length);
+      const unseen = midiPaused ? Math.max(0, total - Math.max(0, lastRenderedMidiSeq)) : 0;
+      updateMidiMonitorControls(total, unseen);
+    }
+  });
+
+  $("btn-sim-midi-pause").addEventListener("click", () => {
+    midiPaused = !midiPaused;
+    if (!midiPaused) {
+      midiAutoScroll = true;
+      renderMonitorLog({ force: true });
+    } else {
+      const isSerial = currentSimDeviceId() === "serial";
+      const total = isSerial ? serialEventSeq : (virtualDevice.midiEventSeq || virtualDevice.midiLog.length);
+      updateMidiMonitorControls(total, 0);
+    }
+  });
+
+  $("btn-sim-midi-jump").addEventListener("click", () => {
+    midiPaused = false;
+    midiAutoScroll = true;
+    renderMonitorLog({ force: true });
+  });
+
+  $("btn-sim-midi-copy").addEventListener("click", async () => {
+    const txt = formatMonitorPlainText();
+    if (!txt) return;
+    const btn = $("btn-sim-midi-copy");
+    try {
+      await navigator.clipboard.writeText(txt);
+      btn.textContent = "Copied";
+      setTimeout(() => { btn.textContent = "Copy"; }, 1400);
+    } catch {
+      btn.textContent = "Copy failed";
+      setTimeout(() => { btn.textContent = "Copy"; }, 1400);
+    }
+  });
+
   $("btn-sim-midi-clear").addEventListener("click", () => {
     virtualDevice.midiLog = [];
+    virtualDevice.midiEventSeq = 0;
     serialLog.length = 0;
-    lastRenderedMidiLen = 0;
-    $("sim-midi-log").textContent = "";
+    serialEventSeq = 0;
+    midiAutoScroll = true;
+    lastRenderedMidiSeq = -1;
+    renderMonitorLog({ force: true });
   });
 
   function sendSimCli() {
@@ -514,17 +699,10 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
       pttActive: virtualDevice.midiState.ptt,
     });
 
-    // Sync MIDI log incrementally
-    if (virtualDevice.midiLog.length !== lastRenderedMidiLen) {
-      lastRenderedMidiLen = virtualDevice.midiLog.length;
-      const lines = virtualDevice.midiLog.slice(-40).map((ev) => {
-        const type = ev.on ? "Note ON " : "Note OFF";
-        const delta = ev.deltaMs !== null ? `  Δ=${String(ev.deltaMs).padStart(4, " ")} ms` : "";
-        return `${type}  Note ${String(ev.note).padStart(2, " ")} (${ev.role.padEnd(8, " ")})${delta}`;
-      });
-      const el = $("sim-midi-log");
-      el.textContent = lines.join("\n");
-      el.scrollTop = el.scrollHeight;
+    // Sync MIDI log using monotonic event sequence (never freezes when ring buffer wraps!)
+    const curSeq = virtualDevice.midiEventSeq || virtualDevice.midiLog.length;
+    if (curSeq !== lastRenderedMidiSeq) {
+      renderMonitorLog();
     }
 
     // Sync any boot/model-switch console messages emitted by virtualDevice

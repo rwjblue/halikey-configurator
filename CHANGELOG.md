@@ -13,6 +13,7 @@ This site deploys continuously from `main` without versioned releases. Notable u
 
 ### Fixed
 
+- Fixed the Simulator **MoMIDI Output Monitor** freezing after 80 events once the ring buffer hit its cap (`midiEventSeq` monotonic counter across `VirtualHaliKeyPro` and `WasmHaliKeyDevice`) and upgraded it with color-coded `ON`/`OFF` rows, sequence numbers, **Pause / Resume**, **Copy**, event counter, sticky auto-scroll with **Jump to latest ↓**, and a 250-event buffer.
 - Fixed silent clobber of loaded saved/imported/starter presets when connecting a USB HaliKey (now tracks `draftOrigin` and prompts to Compare & Apply instead of overwriting).
 - Fixed destructive model switching (unsaved drafts are now preserved per device in memory when switching between Pro, MIDI+, and MIDI).
 - Fixed ambiguous `/dump` paste/imports (containing only shared commands like `/wpm` or `/msg`) mistakenly jumping to HaliKey Pro; auto-switching now requires an explicit model-identifying command (`inferredConfidence: "explicit"`).
