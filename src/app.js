@@ -49,6 +49,7 @@ const releaseRegistry = new ReleaseRegistry({
 });
 
 let activeDeviceModel = initialParams.device;
+let hasSelectedDevice = initialParams.hasExplicitDevice;
 let currentView = initialParams.view || (window.location.hash === "#simulator"
   ? "simulator"
   : (initialParams.hasExplicitDevice ? "configurator" : "launchpad"));
@@ -76,6 +77,10 @@ function syncUrl({ push = false } = {}) {
     url.searchParams.delete("device");
     url.searchParams.delete("release");
     url.hash = "";
+  } else if (currentView === "simulator" && !hasSelectedDevice) {
+    url.searchParams.delete("device");
+    url.searchParams.delete("release");
+    url.hash = "#simulator";
   } else {
     url.searchParams.set("device", activeDeviceModel);
     url.hash = currentView === "simulator" ? "#simulator" : "#configurator";
@@ -140,6 +145,11 @@ function switchView(view, { updateUrl = true, push = false } = {}) {
   $("tab-simulator").classList.toggle("active", isSim);
   $("tab-simulator").setAttribute("aria-pressed", String(isSim));
 
+  // Simulator chooser gate: don't silently default to Pro if no model is chosen/connected yet
+  if (isSim) {
+    simulator?.refreshDevice?.();
+  }
+
   // Sticky save bar only applies inside configurator workspace
   if (nextView !== "configurator") {
     $("sticky-save-bar").hidden = true;
@@ -154,7 +164,7 @@ function switchView(view, { updateUrl = true, push = false } = {}) {
 // Top nav tabs & Brand home button
 $("tab-configurator").addEventListener("click", () => {
   if (currentView === "simulator") {
-    switchView(deviceLocked || activeDeviceModel ? "configurator" : "launchpad", { push: true });
+    switchView(deviceLocked || hasSelectedDevice ? "configurator" : "launchpad", { push: true });
   } else if (currentView === "configurator" && !deviceLocked) {
     // Already in configurator — stay put (user can click ← All Models or brand logo for Start Screen)
   }
@@ -263,7 +273,10 @@ const configurator = initConfigurator({
   getActiveRelease: () => activeReleaseEntry,
   getCurrentView: () => currentView,
   onDeviceChange: ({ deviceModel, releaseEntry, locked, enterWorkspace = false }) => {
-    if (deviceModel) activeDeviceModel = getDeviceProfile(deviceModel).id;
+    if (deviceModel) {
+      activeDeviceModel = getDeviceProfile(deviceModel).id;
+      hasSelectedDevice = true;
+    }
     if (releaseEntry) activeReleaseEntry = releaseEntry;
     if (typeof locked === "boolean") deviceLocked = locked;
     renderDeviceBar();
@@ -295,7 +308,18 @@ const simulator = initSimulator({
   audioEngine,
   getActiveDevice: () => activeDeviceModel,
   getActiveRelease: () => activeReleaseEntry,
+  hasSelectedDevice: () => hasSelectedDevice || deviceLocked,
+  onSelectDevice: (modelId) => {
+    selectDeviceModel(modelId, { push: true });
+  },
+  onMidiDeviceDetected: (modelId) => {
+    if (deviceLocked || !modelId) return;
+    // MIDI and MIDI+ may share the USB MIDI product string "HaliKey MIDI"; preserve an explicit MIDI+ choice.
+    if (modelId === "midi" && hasSelectedDevice && activeDeviceModel === "midi-plus") return;
+    selectDeviceModel(modelId, { push: false });
+  },
   onLinkConfigurator: () => {
+    hasSelectedDevice = true;
     switchView("configurator", { push: true });
     configurator.connectVirtual();
   },
@@ -306,6 +330,7 @@ async function selectDeviceModel(deviceModel, { updateUrl = true, push = false, 
   const nextId = getDeviceProfile(deviceModel).id;
   const changed = nextId !== activeDeviceModel;
   activeDeviceModel = nextId;
+  hasSelectedDevice = true;
 
   if (nextId !== "serial") {
     if (activeReleaseEntry?.schema?.legacy && nextId !== "midi") {
@@ -409,10 +434,16 @@ window.addEventListener("drop", async (e) => {
 window.addEventListener("popstate", () => {
   const params = resolveUrlParams(window.location.search);
   if (!params.hasExplicitDevice && window.location.hash !== "#simulator" && !deviceLocked) {
+    hasSelectedDevice = false;
     switchView("launchpad", { updateUrl: false });
     return;
   }
-  selectDeviceModel(params.device, { updateUrl: false });
+  if (params.hasExplicitDevice) {
+    selectDeviceModel(params.device, { updateUrl: false });
+  } else if (!deviceLocked) {
+    hasSelectedDevice = false;
+    simulator.refreshDevice();
+  }
   switchView(params.view || (window.location.hash === "#simulator" ? "simulator" : "configurator"), { updateUrl: false });
 });
 

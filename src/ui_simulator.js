@@ -6,13 +6,22 @@
  * - Keyboard / pointer / WebMIDI paddle bench, Plug & Boot-Short lab, MoMIDI monitor, Serial CLI
  */
 
-import { getDeviceProfile } from "./model.js";
+import { getDeviceProfile, inferDeviceFromMidiName } from "./model.js";
 import { MENU_TREE } from "./sim/virtual_device.js";
 import { createHardwarePanel } from "./panel_svg.js";
 
 const $ = (id) => document.getElementById(id);
 
-export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, getActiveRelease, onLinkConfigurator }) {
+export function initSimulator({
+  virtualDevice,
+  audioEngine,
+  getActiveDevice,
+  getActiveRelease,
+  hasSelectedDevice = () => true,
+  onSelectDevice = null,
+  onMidiDeviceDetected = null,
+  onLinkConfigurator,
+}) {
   let audioOn = false;
   let ctrlPaddles = false;
   let midiAccess = null;
@@ -202,7 +211,47 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
     virtualDevice.setInput(inputId, down, performance.now());
   }
 
+  // Clone the crisp Launchpad hardware SVGs into the Simulator chooser cards (single source of truth!)
+  for (const slot of document.querySelectorAll("[data-clone-thumb]")) {
+    const devId = slot.dataset.cloneThumb;
+    const srcThumb = document.querySelector(`.launch-model-card[data-launch-device="${devId}"] .launch-model-thumb svg`);
+    if (srcThumb) {
+      const clone = srcThumb.cloneNode(true);
+      // Suffix SVG gradient IDs inside cloned thumbnails so IDs remain unique in the DOM
+      for (const elWithId of clone.querySelectorAll("[id]")) {
+        const oldId = elWithId.id;
+        const newId = `${oldId}-sim`;
+        elWithId.id = newId;
+        for (const refEl of clone.querySelectorAll(`[fill="url(#${oldId})"], [stroke="url(#${oldId})"]`)) {
+          if (refEl.getAttribute("fill") === `url(#${oldId})`) refEl.setAttribute("fill", `url(#${newId})`);
+          if (refEl.getAttribute("stroke") === `url(#${oldId})`) refEl.setAttribute("stroke", `url(#${newId})`);
+        }
+      }
+      slot.textContent = "";
+      slot.append(clone);
+    }
+  }
+  for (const card of document.querySelectorAll("[data-sim-pick-device]")) {
+    card.addEventListener("click", () => {
+      onSelectDevice?.(card.dataset.simPickDevice);
+    });
+  }
+
   function syncDeviceLayout() {
+    const chosen = Boolean(hasSelectedDevice?.());
+    const chooserEl = $("sim-chooser");
+    const workbenchEl = $("sim-workbench");
+    const headerActions = $("sim-header-actions");
+    if (chooserEl) chooserEl.hidden = chosen;
+    if (workbenchEl) workbenchEl.hidden = !chosen;
+    if (headerActions) headerActions.hidden = !chosen;
+
+    if (!chosen) {
+      $("sim-page-heading").textContent = "Interactive HaliKey Simulator";
+      $("sim-page-desc").textContent = "Connect your physical HaliKey over USB MIDI to auto-match its visuals, or pick any model below to explore in your browser.";
+      return;
+    }
+
     const devId = currentSimDeviceId();
     const profile = getDeviceProfile(devId);
     const isSerial = devId === "serial";
@@ -401,12 +450,36 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
     setSimInput(inp, false);
   });
 
+  // Direct pointer interaction on the SVG dual-lever paddle fingerpieces
+  for (const [elId, inputId] of [["viz-lever-left", "paddle-tip"], ["viz-lever-right", "paddle-ring"]]) {
+    const leverEl = $(elId);
+    if (!leverEl) continue;
+    leverEl.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      leverEl.setPointerCapture?.(e.pointerId);
+      setSimInput(inputId, true);
+    });
+    const release = () => {
+      if (!latchedInputs.has(inputId)) setSimInput(inputId, false);
+    };
+    leverEl.addEventListener("pointerup", release);
+    leverEl.addEventListener("pointercancel", release);
+  }
+
   // WebMIDI hardware key input (drives the simulator from a physical HaliKey MIDI / MIDI+ / Pro)
   function bindMidiInputs() {
     if (!midiAccess) return;
     let names = [];
+    let detectedModel = null;
+    let detectedName = null;
     for (const input of midiAccess.inputs.values()) {
-      names.push(input.name || "MIDI device");
+      const name = input.name || "MIDI device";
+      names.push(name);
+      const inferred = inferDeviceFromMidiName(name);
+      if (inferred && !detectedModel) {
+        detectedModel = inferred;
+        detectedName = name;
+      }
       input.onmidimessage = (ev) => {
         const [status, note, velocity] = ev.data;
         const cmd = status & 0xf0;
@@ -425,20 +498,38 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
       };
     }
     const btn = $("btn-sim-midi");
+    const matchBadge = $("sim-midi-match-badge");
+    const chooserStatus = $("sim-chooser-midi-status");
     if (names.length > 0) {
       btn.textContent = `MIDI Connected (${names.length})`;
       btn.classList.remove("btn-primary");
       btn.classList.add("btn-secondary");
       $("sim-midi-in-status").textContent = `Live HaliKey input listening on: ${names.join(", ")} (MoMIDI Notes 20/21/30/31).`;
+      if (detectedModel) {
+        onMidiDeviceDetected?.(detectedModel, detectedName);
+        if (matchBadge) {
+          matchBadge.hidden = false;
+          matchBadge.textContent = `Auto-matched from USB MIDI: ${detectedName}`;
+        }
+        if (chooserStatus) chooserStatus.textContent = `Detected ${detectedName} — opening matching simulator…`;
+      } else {
+        if (matchBadge) matchBadge.hidden = true;
+        if (chooserStatus) chooserStatus.textContent = `Connected MIDI device (${names.join(", ")}) — pick a HaliKey model below to animate.`;
+      }
     } else {
       btn.textContent = "Connect HaliKey (WebMIDI)…";
+      if (matchBadge) matchBadge.hidden = true;
       $("sim-midi-in-status").textContent = "WebMIDI ready — plug in a HaliKey MIDI, MIDI+, or Pro over USB to animate paddles live.";
+      if (chooserStatus) chooserStatus.textContent = "No USB MIDI HaliKey detected yet — plug one in or pick a model below.";
     }
   }
 
-  $("btn-sim-midi").addEventListener("click", async () => {
+  async function requestWebMidiAccess() {
+    const chooserStatus = $("sim-chooser-midi-status");
     if (!navigator.requestMIDIAccess) {
-      $("sim-midi-in-status").textContent = "WebMIDI not supported in this browser (try Chrome or Edge).";
+      const msg = "WebMIDI not supported in this browser (try Chrome or Edge).";
+      $("sim-midi-in-status").textContent = msg;
+      if (chooserStatus) chooserStatus.textContent = msg;
       return;
     }
     try {
@@ -446,9 +537,14 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
       midiAccess.onstatechange = () => bindMidiInputs();
       bindMidiInputs();
     } catch (err) {
-      $("sim-midi-in-status").textContent = `MIDI error: ${err.message}`;
+      const msg = `MIDI error: ${err.message}`;
+      $("sim-midi-in-status").textContent = msg;
+      if (chooserStatus) chooserStatus.textContent = msg;
     }
-  });
+  }
+
+  $("btn-sim-midi").addEventListener("click", requestWebMidiAccess);
+  $("btn-sim-chooser-midi")?.addEventListener("click", requestWebMidiAccess);
 
   function updatePaddleVisualizer({ leftActive, rightActive, keyActive, pttActive }) {
     const leftLever = $("viz-lever-left");
@@ -574,9 +670,13 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
 
   // --- Real-Time Animation Loop ---
   function renderFrame() {
+    if (!hasSelectedDevice?.()) {
+      requestAnimationFrame(renderFrame);
+      return;
+    }
     const now = performance.now();
     const devId = currentSimDeviceId();
-    if (devId !== mountedDeviceModel) {
+    if (devId !== mountedDeviceModel || !panel) {
       syncDeviceLayout();
     }
 

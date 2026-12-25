@@ -824,26 +824,75 @@
     <section id="view-simulator" class="view-section" aria-label="HaliKey Interactive Simulator" hidden>
       <div class="page-intro">
         <div>
-          <h1 id="sim-page-heading">Interactive HaliKey Pro Simulator</h1>
+          <h1 id="sim-page-heading">Interactive HaliKey Simulator</h1>
           <p class="muted" id="sim-page-desc">
             Try out HaliKey hardware right in your browser: live keying, RGB LEDs, stored CW messages, plug short detection, and MoMIDI output.
           </p>
         </div>
-        <div class="row">
+        <div class="row" id="sim-header-actions">
           <button type="button" class="btn btn-secondary" id="btn-sim-connect-config">Open in Configurator (Practice Mode)</button>
           <button type="button" class="btn btn-ghost" id="btn-sim-power-cycle">Power Cycle</button>
         </div>
       </div>
 
+      <!-- Model-Agnostic Simulator Entry Chooser (shown until a device is picked or connected) -->
+      <section id="sim-chooser" class="sim-chooser" aria-label="Choose a HaliKey to simulate" hidden>
+        <div class="card launch-connect-card">
+          <div class="row spread">
+            <div class="launch-connect-copy">
+              <h2>Have a HaliKey plugged in?</h2>
+              <p class="small muted">
+                Connect your physical HaliKey MIDI, MIDI+, or Pro over WebMIDI — we'll match the simulator visuals automatically and animate your paddles live.
+              </p>
+            </div>
+            <button type="button" class="btn btn-primary btn-lg" id="btn-sim-chooser-midi">Connect HaliKey (WebMIDI)…</button>
+          </div>
+          <p id="sim-chooser-midi-status" class="small muted" style="margin:0;"></p>
+        </div>
+
+        <div class="launch-section-head">
+          <h2>Or pick a HaliKey model to explore:</h2>
+          <span class="small muted">You can switch models anytime</span>
+        </div>
+        <div class="launch-models-grid" id="sim-chooser-grid">
+          <button type="button" class="launch-model-card" data-sim-pick-device="pro">
+            <div class="launch-model-thumb" data-clone-thumb="pro" aria-hidden="true"></div>
+            <div class="launch-model-title">HaliKey Pro</div>
+            <div class="launch-model-desc">OLED menu, 4 buttons, 3 knobs, built-in keyer &amp; WebAudio sidetone.</div>
+            <div class="launch-model-cta">Open Pro Simulator →</div>
+          </button>
+          <button type="button" class="launch-model-card" data-sim-pick-device="midi-plus">
+            <div class="launch-model-thumb" data-clone-thumb="midi-plus" aria-hidden="true"></div>
+            <div class="launch-model-title">HaliKey MIDI+</div>
+            <div class="launch-model-desc">3-input TRRS jack, boot-short lab, <code>/sendmsg</code>, RGB LED &amp; MoMIDI.</div>
+            <div class="launch-model-cta">Open MIDI+ Simulator →</div>
+          </button>
+          <button type="button" class="launch-model-card" data-sim-pick-device="midi">
+            <div class="launch-model-thumb" data-clone-thumb="midi" aria-hidden="true"></div>
+            <div class="launch-model-title">HaliKey MIDI</div>
+            <div class="launch-model-desc">2-input TRS jack, <code>/ptttip</code> behavior, RGB LED &amp; MoMIDI monitor.</div>
+            <div class="launch-model-cta">Open MIDI Simulator →</div>
+          </button>
+          <button type="button" class="launch-model-card" data-sim-pick-device="serial">
+            <div class="launch-model-thumb" data-clone-thumb="serial" aria-hidden="true"></div>
+            <div class="launch-model-title">HaliKey Serial</div>
+            <div class="launch-model-desc">RS-232 flow-control tester for <code>CTS</code>, <code>DSR</code>, and <code>DCD</code> lines.</div>
+            <div class="launch-model-cta">Open Serial Tester →</div>
+          </button>
+        </div>
+      </section>
+
+      <div id="sim-workbench">
       <!-- Simulator Hardware Picker -->
       <div class="card sim-model-bar">
-        <span class="small"><strong>Choose hardware to simulate:</strong></span>
+        <span class="small"><strong id="sim-model-bar-label">Simulated hardware:</strong></span>
         <div class="model-chip-group" role="group" aria-label="Select simulated HaliKey model">
           <button type="button" class="model-chip active" data-device-choice="pro" aria-pressed="true">HaliKey Pro</button>
           <button type="button" class="model-chip" data-device-choice="midi-plus" aria-pressed="false">HaliKey MIDI+</button>
           <button type="button" class="model-chip" data-device-choice="midi" aria-pressed="false">HaliKey MIDI</button>
           <button type="button" class="model-chip" data-device-choice="serial" aria-pressed="false">HaliKey Serial</button>
         </div>
+        <span class="badge badge-accent" id="sim-midi-match-badge" hidden></span>
       </div>
 
       <div class="sim-top-grid">
@@ -913,36 +962,124 @@
           </div>
           <div id="sim-midi-in-status" class="small muted">Connect your physical HaliKey MIDI/Pro via WebMIDI above, use keyboard (<code>[</code> Tip, <code>]</code> Ring, <code>S</code> Sleeve, <code>P</code> PTT), or hold buttons below.</div>
 
-          <!-- Animated Live Paddle & PTT Visualizer -->
+          <!-- Animated Live Dual-Lever Iambic Morse Paddle & PTT Visualizer -->
           <div class="paddle-viz-box" aria-label="Live paddle and key animation">
-            <svg viewBox="0 0 420 112" class="paddle-viz-svg" role="img" aria-label="Animated dual-lever Morse paddles and PTT indicator">
-              <!-- Base block -->
-              <rect x="148" y="14" width="124" height="32" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.6"/>
-              <text x="210" y="34" fill="#cbd5e1" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700">KEY / PADDLES</text>
-              <!-- Center contact post -->
-              <rect x="204" y="46" width="12" height="22" rx="3" fill="#eab308" stroke="#fde047" stroke-width="1.2"/>
-              <circle id="viz-spark-left" cx="199" cy="57" r="6" fill="#ef4444" fill-opacity="0"/>
-              <circle id="viz-spark-right" cx="221" cy="57" r="6" fill="#22c55e" fill-opacity="0"/>
-              <!-- Left lever (Tip / Dit) -->
-              <g id="viz-lever-left" class="paddle-lever paddle-lever-left">
-                <line x1="180" y1="30" x2="180" y2="96" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="round"/>
-                <rect x="164" y="76" width="16" height="28" rx="4" fill="#38bdf8" stroke="#bae6fd" stroke-width="1.4"/>
-                <circle cx="184" cy="57" r="3.5" fill="#f8fafc"/>
+            <svg viewBox="0 0 460 156" class="paddle-viz-svg" role="img" aria-label="Top-down dual-lever iambic Morse paddle with live KEY and PTT indicators">
+              <defs>
+                <linearGradient id="paddle-base-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#313c4f"/>
+                  <stop offset="55%" stop-color="#1e2636"/>
+                  <stop offset="100%" stop-color="#141a26"/>
+                </linearGradient>
+                <linearGradient id="paddle-brass" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#fde68a"/>
+                  <stop offset="50%" stop-color="#d97706"/>
+                  <stop offset="100%" stop-color="#92400e"/>
+                </linearGradient>
+                <linearGradient id="paddle-arm-steel" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#94a3b8"/>
+                  <stop offset="50%" stop-color="#e2e8f0"/>
+                  <stop offset="100%" stop-color="#64748b"/>
+                </linearGradient>
+                <linearGradient id="paddle-blade-idle" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#2c4466"/>
+                  <stop offset="100%" stop-color="#182740"/>
+                </linearGradient>
+                <linearGradient id="paddle-blade-left-on" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#7dd3fc"/>
+                  <stop offset="100%" stop-color="#0284c7"/>
+                </linearGradient>
+                <linearGradient id="paddle-blade-right-on" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#f9a8d4"/>
+                  <stop offset="100%" stop-color="#db2777"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Subtle signal leads from base to KEY/TX and PTT telemetry pills -->
+              <path d="M 122 52 H 158" stroke="#334155" stroke-width="1.6" stroke-dasharray="3 3"/>
+              <path d="M 302 52 H 338" stroke="#334155" stroke-width="1.6" stroke-dasharray="3 3"/>
+
+              <!-- Live TX Key / Straight Key indicator (left) -->
+              <rect id="viz-key-pill" x="14" y="28" width="108" height="48" rx="9" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+              <text x="68" y="48" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700">KEY / TX</text>
+              <text id="viz-key-state" x="68" y="65" fill="#64748b" font-size="11.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="800">OPEN</text>
+
+              <!-- Live PTT indicator (right) -->
+              <rect id="viz-ptt-pill" x="338" y="28" width="108" height="48" rx="9" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+              <text x="392" y="48" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700">PTT</text>
+              <text id="viz-ptt-state" x="392" y="65" fill="#64748b" font-size="11.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="800">OFF</text>
+
+              <!-- === Top-Down Dual-Lever Iambic Morse Paddle === -->
+              <!-- Soft base shadow -->
+              <rect x="175" y="14" width="110" height="58" rx="11" fill="#000" fill-opacity="0.45"/>
+
+              <!-- Knurled brass side contact-gap thumbscrews (signature iambic paddle detail) -->
+              <g>
+                <rect x="157" y="40" width="14" height="14" rx="2.5" fill="url(#paddle-brass)" stroke="#fef08a" stroke-opacity="0.45" stroke-width="0.8"/>
+                <line x1="160" y1="41" x2="160" y2="53" stroke="#78350f" stroke-width="1"/>
+                <line x1="164" y1="41" x2="164" y2="53" stroke="#78350f" stroke-width="1"/>
+                <line x1="168" y1="41" x2="168" y2="53" stroke="#78350f" stroke-width="1"/>
+                <rect x="171" y="44.5" width="9" height="5" fill="#cbd5e1"/>
               </g>
-              <!-- Right lever (Ring / Dah) -->
-              <g id="viz-lever-right" class="paddle-lever paddle-lever-right">
-                <line x1="240" y1="30" x2="240" y2="96" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="round"/>
-                <rect x="240" y="76" width="16" height="28" rx="4" fill="#f472b6" stroke="#fbcfe8" stroke-width="1.4"/>
-                <circle cx="236" cy="57" r="3.5" fill="#f8fafc"/>
+              <g>
+                <rect x="280" y="44.5" width="9" height="5" fill="#cbd5e1"/>
+                <rect x="289" y="40" width="14" height="14" rx="2.5" fill="url(#paddle-brass)" stroke="#fef08a" stroke-opacity="0.45" stroke-width="0.8"/>
+                <line x1="292" y1="41" x2="292" y2="53" stroke="#78350f" stroke-width="1"/>
+                <line x1="296" y1="41" x2="296" y2="53" stroke="#78350f" stroke-width="1"/>
+                <line x1="300" y1="41" x2="300" y2="53" stroke="#78350f" stroke-width="1"/>
               </g>
-              <!-- Live TX Key / Straight Key indicator (left side) -->
-              <rect id="viz-key-pill" x="18" y="32" width="104" height="44" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
-              <text x="70" y="51" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700">KEY / TX</text>
-              <text id="viz-key-state" x="70" y="67" fill="#64748b" font-size="11" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="800">OPEN</text>
-              <!-- Live PTT indicator (right side) -->
-              <rect id="viz-ptt-pill" x="298" y="32" width="104" height="44" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
-              <text x="350" y="51" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700">PTT</text>
-              <text id="viz-ptt-state" x="350" y="67" fill="#64748b" font-size="11" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="800">OFF</text>
+
+              <!-- Machined metallic paddle base -->
+              <rect x="178" y="11" width="104" height="56" rx="10" fill="url(#paddle-base-grad)" stroke="#64748b" stroke-width="1.6"/>
+              <rect x="182" y="15" width="96" height="48" rx="7" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+              <!-- 4 corner hex screws -->
+              <circle cx="188" cy="21" r="2.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+              <circle cx="272" cy="21" r="2.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+              <circle cx="188" cy="57" r="2.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+              <circle cx="272" cy="57" r="2.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+              <!-- Clean nameplate completely clear of levers -->
+              <text x="230" y="29" fill="#cbd5e1" font-size="8.2" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700" letter-spacing="0.09em">IAMBIC PADDLE</text>
+
+              <!-- Recessed front yoke cutout -->
+              <rect x="200" y="38" width="60" height="29" rx="5" fill="#0b101b" stroke="#334155" stroke-width="1"/>
+
+              <!-- Center brass contact post + live contact sparks -->
+              <rect x="225" y="45" width="10" height="32" rx="4" fill="url(#paddle-brass)" stroke="#fef08a" stroke-opacity="0.55" stroke-width="0.9"/>
+              <circle cx="230" cy="50" r="3" fill="#fef3c7" fill-opacity="0.75"/>
+              <circle id="viz-spark-left" cx="222" cy="69" r="7" fill="#38bdf8" fill-opacity="0"/>
+              <circle id="viz-spark-right" cx="238" cy="69" r="7" fill="#f472b6" fill-opacity="0"/>
+
+              <!-- Left lever arm + contoured fingerpiece (Tip / Dit) -->
+              <g id="viz-lever-left" class="paddle-lever paddle-lever-left" role="button" aria-label="Press Left Paddle (Tip)">
+                <!-- Steel arm -->
+                <path d="M 210 47 L 214 47 L 212 96 L 205 96 Z" fill="url(#paddle-arm-steel)" stroke="#475569" stroke-width="0.8"/>
+                <!-- Silver contact stud facing center post -->
+                <circle cx="216" cy="69" r="3.4" fill="#f8fafc" stroke="#64748b" stroke-width="0.9"/>
+                <!-- Brass pivot pin -->
+                <circle cx="212" cy="48" r="4.8" fill="url(#paddle-brass)" stroke="#1e293b" stroke-width="1"/>
+                <circle cx="212" cy="48" r="1.8" fill="#0f172a"/>
+                <!-- Sculpted paddle fingerpiece -->
+                <path class="paddle-blade-left" d="M 212 92 L 212 135 Q 204 142 195 135 Q 186 120 192 103 Q 197 94 205 92 Z" fill="url(#paddle-blade-idle)" stroke="#38bdf8" stroke-width="1.5"/>
+                <line x1="201" y1="103" x2="201" y2="128" stroke="#7dd3fc" stroke-opacity="0.35" stroke-width="1.2" stroke-linecap="round"/>
+              </g>
+
+              <!-- Right lever arm + contoured fingerpiece (Ring / Dah) -->
+              <g id="viz-lever-right" class="paddle-lever paddle-lever-right" role="button" aria-label="Press Right Paddle (Ring)">
+                <!-- Steel arm -->
+                <path d="M 246 47 L 250 47 L 255 96 L 248 96 Z" fill="url(#paddle-arm-steel)" stroke="#475569" stroke-width="0.8"/>
+                <!-- Silver contact stud facing center post -->
+                <circle cx="244" cy="69" r="3.4" fill="#f8fafc" stroke="#64748b" stroke-width="0.9"/>
+                <!-- Brass pivot pin -->
+                <circle cx="248" cy="48" r="4.8" fill="url(#paddle-brass)" stroke="#1e293b" stroke-width="1"/>
+                <circle cx="248" cy="48" r="1.8" fill="#0f172a"/>
+                <!-- Sculpted paddle fingerpiece -->
+                <path class="paddle-blade-right" d="M 248 92 L 248 135 Q 256 142 265 135 Q 274 120 268 103 Q 263 94 255 92 Z" fill="url(#paddle-blade-idle)" stroke="#f472b6" stroke-width="1.5"/>
+                <line x1="259" y1="103" x2="259" y2="128" stroke="#f9a8d4" stroke-opacity="0.35" stroke-width="1.2" stroke-linecap="round"/>
+              </g>
+
+              <!-- Clean paddle labels below blades -->
+              <text x="164" y="122" fill="#7dd3fc" font-size="9" font-family="JetBrains Mono, monospace" text-anchor="end" font-weight="700">L · DIT</text>
+              <text x="296" y="122" fill="#f9a8d4" font-size="9" font-family="JetBrains Mono, monospace" text-anchor="start" font-weight="700">R · DAH</text>
             </svg>
           </div>
 
@@ -1065,6 +1202,7 @@
           <pre id="sim-cli-log" class="terminal-log"></pre>
         </section>
       </div>
+      </div><!-- /#sim-workbench -->
     </section>
   </main>
 

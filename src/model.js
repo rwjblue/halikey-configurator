@@ -235,6 +235,19 @@ export function parseDeviceQueryParam(raw) {
 }
 
 /**
+ * Infer a HaliKey device model ("pro" | "midi-plus" | "midi" | null)
+ * from a WebMIDI input port's product name (e.g. "HaliKey MIDI", "HaliKey Pro").
+ */
+export function inferDeviceFromMidiName(portName) {
+  const s = String(portName || "").trim();
+  if (!/halikey/i.test(s)) return null;
+  if (/pro/i.test(s)) return "pro";
+  if (/midi\s*(\+|plus)/i.test(s)) return "midi-plus";
+  if (/midi/i.test(s)) return "midi";
+  return null;
+}
+
+/**
  * Read initial device, optional view, optional `?release=`, optional `?action=`,
  * and optional `?releaseBaseUrl=` override from a URL search string.
  */

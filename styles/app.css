@@ -1228,9 +1228,19 @@ a:hover { text-decoration: underline; }
   gap: 8px;
 }
 
+/* Simulator model-agnostic entry chooser */
+.sim-chooser {
+  display: grid;
+  gap: 18px;
+}
+#sim-workbench {
+  display: grid;
+  gap: 18px;
+}
+
 /* Interactive Paddle Visualizer in Simulator */
 .paddle-viz-box {
-  background: var(--panel-bg);
+  background: radial-gradient(ellipse at 50% 42%, #131c2e 0%, #0a101d 80%);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
@@ -1239,23 +1249,32 @@ a:hover { text-decoration: underline; }
 }
 .paddle-viz-svg {
   width: 100%;
-  max-height: 112px;
+  max-height: 152px;
   display: block;
 }
 .paddle-lever {
-  transition: transform 45ms ease-out;
+  transition: transform 42ms ease-out;
+  cursor: pointer;
 }
 .paddle-lever-left {
-  transform-origin: 180px 30px;
+  transform-origin: 212px 48px;
 }
 .paddle-lever-left.is-pressed {
-  transform: rotate(-10deg);
+  transform: rotate(-7.5deg);
+}
+.paddle-lever-left.is-pressed .paddle-blade-left {
+  fill: url(#paddle-blade-left-on);
+  stroke: #bae6fd;
 }
 .paddle-lever-right {
-  transform-origin: 240px 30px;
+  transform-origin: 248px 48px;
 }
 .paddle-lever-right.is-pressed {
-  transform: rotate(10deg);
+  transform: rotate(7.5deg);
+}
+.paddle-lever-right.is-pressed .paddle-blade-right {
+  fill: url(#paddle-blade-right-on);
+  stroke: #fbcfe8;
 }
 
 /* ============================================================================

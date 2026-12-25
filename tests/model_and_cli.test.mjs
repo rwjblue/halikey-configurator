@@ -12,6 +12,7 @@ import {
   filterPresetForDevice,
   getDeviceProfile,
   getDeviceSettingDefs,
+  inferDeviceFromMidiName,
   parseDeviceQueryParam,
   resolveEffectiveConfig,
   resolveUrlParams,
@@ -278,6 +279,13 @@ test("parseDeviceQueryParam and resolveUrlParams support direct links for pro, m
   assert.equal(parseDeviceQueryParam("serial"), "serial");
   assert.equal(parseDeviceQueryParam("v1"), "serial");
   assert.equal(parseDeviceQueryParam("unknown"), null);
+
+  assert.equal(inferDeviceFromMidiName("HaliKey Pro"), "pro");
+  assert.equal(inferDeviceFromMidiName("HaliKey Pro v3.0"), "pro");
+  assert.equal(inferDeviceFromMidiName("HaliKey MIDI+"), "midi-plus");
+  assert.equal(inferDeviceFromMidiName("HaliKey MIDI Plus"), "midi-plus");
+  assert.equal(inferDeviceFromMidiName("HaliKey MIDI"), "midi");
+  assert.equal(inferDeviceFromMidiName("Generic USB MIDI Keyboard"), null);
 
   assert.deepEqual(resolveUrlParams("?device=serial"), {
     device: "serial",
