@@ -5,13 +5,24 @@ import { USB_PID_MIDI, USB_PID_PRO } from "../src/lib/model.ts";
 import { ReleaseRegistry } from "../src/lib/release_registry.ts";
 import { VirtualHaliKeyPro } from "../src/lib/sim/virtual_device.ts";
 import { CommandApplyError, VirtualTransport, detectCommandError } from "../src/lib/transport.ts";
+import midiFixture from "./fixtures/midi-2026-12-21.0.json" with { type: "json" };
 
 test("detectCommandError flags firmware error lines and ignores normal responses", () => {
   assert.equal(detectCommandError("Mode: b"), null);
   assert.equal(detectCommandError("Settings saved."), null);
+  assert.equal(detectCommandError("DEBUG: message 1 started\nDEBUG: message 1 done"), null);
   assert.equal(detectCommandError("Error: unknown command \"/bogus\""), 'Error: unknown command "/bogus"');
   assert.equal(detectCommandError("Value out of range (5-60)"), "Value out of range (5-60)");
   assert.equal(detectCommandError("Usage: /map <input> <action>"), "Usage: /map <input> <action>");
+
+  // All real 2026-12-21.0 HaliKey MIDI firmware ERROR: lines must be flagged
+  for (const errLine of midiFixture.errorResponses) {
+    assert.equal(detectCommandError(errLine), errLine);
+  }
+  // Real WARNING: lines (soft clamps / ignored Pro-only commands) must not abort /save
+  for (const warnLine of midiFixture.warningResponses) {
+    assert.equal(detectCommandError(warnLine), null);
+  }
 });
 
 test("VirtualTransport detects deviceModel, USB PID, and resolves release schema for Pro, MIDI+, and legacy MIDI", async () => {

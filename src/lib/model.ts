@@ -75,6 +75,12 @@ export const KNOB_INPUT_IDS = Object.freeze(KNOB_INPUTS.map((i) => i.id));
 export const KNOB_ACTION_IDS = Object.freeze(KNOB_ACTIONS.map((a) => a.id));
 export const ALL_MAPPING_INPUTS = Object.freeze([...DIGITAL_INPUTS, ...KNOB_INPUTS]);
 export const MESSAGE_SLOTS = Object.freeze(["1", "2", "3", "4"]);
+export const MESSAGE_MAX_LENGTH = 111;
+export const WEIGHT_BOUNDS = Object.freeze({
+  dah: Object.freeze({ min: 1.5, max: 6 }),
+  charSpace: Object.freeze({ min: 1, max: 15 }),
+  wordSpace: Object.freeze({ min: 2, max: 30 }),
+});
 
 /**
  * Hardware capability profiles hydrated from `src/data/devices/*.json`.
@@ -399,9 +405,15 @@ export function validateSettingValue(key, value, defOverride = null) {
     const dah = Number(value.dah);
     const charSpace = Number(value.charSpace);
     const wordSpace = Number(value.wordSpace);
-    if (!Number.isFinite(dah) || dah < 1 || dah > 10) return { ok: false, error: "Dah weight must be between 1 and 10." };
-    if (!Number.isFinite(charSpace) || charSpace < 1 || charSpace > 20) return { ok: false, error: "Character space weight must be between 1 and 20." };
-    if (!Number.isFinite(wordSpace) || wordSpace < 1 || wordSpace > 30) return { ok: false, error: "Word space weight must be between 1 and 30." };
+    if (!Number.isFinite(dah) || dah < WEIGHT_BOUNDS.dah.min || dah > WEIGHT_BOUNDS.dah.max) {
+      return { ok: false, error: `Dah weight must be between ${WEIGHT_BOUNDS.dah.min} and ${WEIGHT_BOUNDS.dah.max}.` };
+    }
+    if (!Number.isFinite(charSpace) || charSpace < WEIGHT_BOUNDS.charSpace.min || charSpace > WEIGHT_BOUNDS.charSpace.max) {
+      return { ok: false, error: `Character space weight must be between ${WEIGHT_BOUNDS.charSpace.min} and ${WEIGHT_BOUNDS.charSpace.max}.` };
+    }
+    if (!Number.isFinite(wordSpace) || wordSpace < WEIGHT_BOUNDS.wordSpace.min || wordSpace > WEIGHT_BOUNDS.wordSpace.max) {
+      return { ok: false, error: `Word space weight must be between ${WEIGHT_BOUNDS.wordSpace.min} and ${WEIGHT_BOUNDS.wordSpace.max}.` };
+    }
     return { ok: true, value: { dah, charSpace, wordSpace } };
   }
 

@@ -1,0 +1,38 @@
+{
+  "device": "midi",
+  "hardware": "v2.0",
+  "firmware": "2026-12-21.0",
+  "usbVid": "0x2E8A",
+  "usbPid": "0x10CC",
+  "capturedAt": "2026-12-24",
+  "show": "HaliKey MIDI firmware 2026-12-21.0\nHardware: v2.0 (A3 floating, no ID divider)\n  A3 floating test: 0.954 with pull-up, 0.016 with pull-down (of Vcc)\nMode: Software Keyer   Paddles: normal\nMessages (MoMIDI Straight Key: the computer makes the side-tone): interrupt on\n  Speed: 20 wpm, word 20.0 wpm   Weights: 3.00 3.00 7.00\n  1: (empty)\n  2: (empty)\n  3: (empty)\n  4: (empty)\nPTT on Tip: on\nPTT with key: off, lead 0 ms, hang 250 ms, break-in off\nDebounce: auto, 1/8 dit = 7.5 ms at 20 wpm (2 to 20 ms)\nDebug: off   Timing: on   LED: on, 100%\nSettings: saved, in internal flash\nUSB name: HaliKey MIDI-YK9P   Serial number: YK9P\nCore 1 max loop 34 us   Dropped events 0",
+  "dump": "/wpm 20 20\n/weights 3 3 7\n/swap off\n/map defaults\n/map paddle-tip left-paddle\n/map paddle-ring right-paddle\n/msg 1 \"\"\n/msg 2 \"\"\n/msg 3 \"\"\n/msg 4 \"\"\n/interrupt on\n/ptttip on\n/pttkey off\n/pttlead 0\n/ptthang 250\n/breakin off\n/debounce auto\n/timing on\n/led on\n/ledbrightness 100\n/debug off\n/save",
+  "status": "status_begin\nproduct=midi\nhw=v2.0\nhw_known=1\nhw_a3_floating=1\nhw_by_sleeve=0\nfw=2026-12-21.0\nreset=reboot\nuptime_ms=5261030\nusb_name=HaliKey MIDI-YK9P\nusb_serial=YK9P\nusb_pid=0x10cc\nchip_id=0000000000000000\ninputs=paddle-tip,paddle-ring\ninputs_disabled=\nmode=Software Keyer\nstorage=internal flash\nsettings_dirty=0\nsaves=0\nmidi_listening=1\nlegacy_midi_settings=0\ncore1_running=1\nloop1_max_us=37\nengine_events_dropped=0\nstatus_end",
+  "map": "Inputs:\n  paddle-tip     left-paddle  \n  paddle-ring    right-paddle ",
+  "errorResponses": [
+    "ERROR: unknown command /boguscmd.  Try /help",
+    "ERROR: character speed must be 5 to 60 wpm",
+    "ERROR: 'abc' isn't a number",
+    "ERROR: 'bogus' isn't an input or knob (/map lists them)",
+    "ERROR: 'bogus' isn't an input action: none, left-paddle, right-paddle, straight-key, ptt, msg1, msg2, msg3, msg4",
+    "ERROR: message number must be 1 to 4",
+    "ERROR: LED brightness must be 0 to 100",
+    "ERROR: use 'auto', or a fixed time of 0 to 50 ms",
+    "ERROR: PTT lead must be 0 to 500",
+    "ERROR: PTT hang must be 0 to 5000"
+  ],
+  "warningResponses": [
+    "WARNING: word speed can't be faster than character speed; using 15",
+    "WARNING: this HaliKey MIDI (v2.0) has no paddle-sleeve; ignored",
+    "WARNING: /mode isn't on HaliKey MIDI; ignored",
+    "WARNING: message truncated to 111 characters"
+  ],
+  "bounds": {
+    "messageMaxLength": 111,
+    "weights": {
+      "dah": [1.5, 6.0],
+      "charSpace": [1.0, 15.0],
+      "wordSpace": [2.0, 30.0]
+    }
+  }
+}

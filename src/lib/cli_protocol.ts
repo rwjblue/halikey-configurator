@@ -621,3 +621,37 @@ export function parseShowText(text, { usbPid = null, dumpParsed = null } = {}) {
 
   return info;
 }
+
+/**
+ * Parse the machine-readable `/status` (`status_begin` ... `status_end`) output
+ * emitted by unified HaliKey firmware (`2026-12-21.0`+).
+ * Returns null if no `status_begin` block is present.
+ */
+export function parseStatusText(text) {
+  const raw = String(text ?? "");
+  const m = raw.match(/status_begin\r?\n([\s\S]*?)\r?\nstatus_end/);
+  if (!m) return null;
+  const fields: Record<string, string> = {};
+  for (const line of m[1].split(/\r?\n/)) {
+    const eq = line.indexOf("=");
+    if (eq === -1) continue;
+    const key = line.slice(0, eq).trim();
+    const val = line.slice(eq + 1).trim();
+    if (key) fields[key] = val;
+  }
+  const product = parseDeviceQueryParam(fields.product || "") || null;
+  const inputs = (fields.inputs || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const inputsDisabled = (fields.inputs_disabled || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return {
+    product,
+    hardware: fields.hw || null,
+    firmware: fields.fw || null,
+    usbName: fields.usb_name || null,
+    deviceId: fields.usb_serial ? fields.usb_serial.toUpperCase() : null,
+    usbPid: fields.usb_pid ? Number.parseInt(fields.usb_pid, 16) : null,
+    inputs,
+    inputsDisabled,
+    settingsDirty: fields.settings_dirty === "1",
+    fields,
+  };
+}

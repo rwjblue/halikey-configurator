@@ -4,7 +4,7 @@
  * / `/sendmsg` triggers.
  */
 
-import { MESSAGE_SLOTS } from "../model.ts";
+import { MESSAGE_MAX_LENGTH, MESSAGE_SLOTS } from "../model.ts";
 import { COMMON_PROSIGNS, encodeMorseDisplay, estimateMessageDurationMs } from "../sim/morse.ts";
 
 export interface MessagesEditorContext {
@@ -59,8 +59,9 @@ export function renderMessagesEditor(
     head.className = "row spread";
     const durMs = estimateMessageDurationMs(text, effective.settings);
     const durSec = durMs > 0 ? `${(durMs / 1000).toFixed(1)}s @ ${effective.settings.wpm} WPM` : "Empty";
+    const lenNote = text.length > 0 ? ` · ${text.length}/${MESSAGE_MAX_LENGTH} chars` : "";
     const title = document.createElement("div");
-    title.innerHTML = `<strong>Message ${slot}</strong> <span class="small muted mono">(/msg ${slot} · ${durSec})</span>`;
+    title.innerHTML = `<strong>Message ${slot}</strong> <span class="small muted mono">(/msg ${slot} · ${durSec}${lenNote})</span>`;
 
     const incLabel = document.createElement("label");
     incLabel.className = "inline-check small partial-include-toggle";
@@ -80,7 +81,7 @@ export function renderMessagesEditor(
     inp.type = "text";
     inp.className = "input mono";
     inp.style.flex = "1 1 280px";
-    inp.maxLength = 256;
+    inp.maxLength = MESSAGE_MAX_LENGTH;
     inp.placeholder = "e.g. cq pota de n6mts n6mts k";
     inp.value = text;
 

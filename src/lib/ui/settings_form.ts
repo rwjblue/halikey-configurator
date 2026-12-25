@@ -2,7 +2,7 @@
  * Renders category settings cards (Keyer, Audio, PTT, Device) for the Configurator.
  */
 
-import { KEYER_MODES, VOLUME_MODES, valuesEqual } from "../model.ts";
+import { KEYER_MODES, VOLUME_MODES, WEIGHT_BOUNDS, valuesEqual } from "../model.ts";
 
 export interface SettingsFormContext {
   profile: any;
@@ -164,9 +164,9 @@ export function renderCategorySettings(
       const grid = document.createElement("div");
       grid.className = "weights-inputs";
       const fields = [
-        { sub: "dah", label: "Dah", min: 1, max: 10 },
-        { sub: "charSpace", label: "Char space", min: 1, max: 20 },
-        { sub: "wordSpace", label: "Word space", min: 1, max: 30 },
+        { sub: "dah", label: "Dah (1.5–6)", min: WEIGHT_BOUNDS.dah.min, max: WEIGHT_BOUNDS.dah.max },
+        { sub: "charSpace", label: "Char space (1–15)", min: WEIGHT_BOUNDS.charSpace.min, max: WEIGHT_BOUNDS.charSpace.max },
+        { sub: "wordSpace", label: "Word space (2–30)", min: WEIGHT_BOUNDS.wordSpace.min, max: WEIGHT_BOUNDS.wordSpace.max },
       ];
       for (const f of fields) {
         const fl = document.createElement("label");
