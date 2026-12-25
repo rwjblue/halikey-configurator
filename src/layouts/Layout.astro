@@ -37,13 +37,21 @@ const base = import.meta.env.BASE_URL.endsWith("/")
   <meta name="twitter:description" content="Configure HaliKey Pro and HaliKey MIDI over USB, update firmware, manage /dump presets, and explore the interactive simulator." />
   <meta name="twitter:image" content="https://rwjblue.github.io/halikey-configurator/assets/og-card.png" />
   <meta name="twitter:image:alt" content="HaliKey Pro and HaliKey MIDI Web Configurator preview card" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Raleway:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script is:inline>
     try {
+      const root = document.documentElement;
       const t = localStorage.getItem("halikey-pro-theme");
-      if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      if (t === "light" || t === "dark") root.setAttribute("data-theme", t);
+      if (localStorage.getItem("halikey-unofficial-banner-dismissed") === "1") {
+        root.setAttribute("data-banner-dismissed", "1");
+      }
+      const p = new URLSearchParams(location.search);
+      const v = (p.get("view") || "").trim().toLowerCase();
+      if (v === "simulator" || v === "sim" || location.hash === "#simulator") {
+        root.setAttribute("data-initial-view", "simulator");
+      } else if (v === "configurator" || v === "config" || p.has("device") || p.has("model")) {
+        root.setAttribute("data-initial-view", "configurator");
+      }
     } catch {}
   </script>
 </head>

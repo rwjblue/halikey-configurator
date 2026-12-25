@@ -33,12 +33,12 @@
   <path d="M 302 52 H 338" stroke="#334155" stroke-width="1.6" stroke-dasharray="3 3"/>
 
   <rect id="viz-key-pill" x="14" y="28" width="108" height="48" rx="9" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
-  <text x="68" y="48" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700">KEY / TX</text>
-  <text id="viz-key-state" x="68" y="65" fill="#64748b" font-size="11.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="800">OPEN</text>
+  <text x="68" y="48" fill="#94a3b8" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle" font-weight="700">KEY / TX</text>
+  <text id="viz-key-state" x="68" y="65" fill="#64748b" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle" font-weight="800">OPEN</text>
 
   <rect id="viz-ptt-pill" x="338" y="28" width="108" height="48" rx="9" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
-  <text x="392" y="48" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700">PTT</text>
-  <text id="viz-ptt-state" x="392" y="65" fill="#64748b" font-size="11.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="800">OFF</text>
+  <text x="392" y="48" fill="#94a3b8" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle" font-weight="700">PTT</text>
+  <text id="viz-ptt-state" x="392" y="65" fill="#64748b" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle" font-weight="800">OFF</text>
 
   <rect x="175" y="14" width="110" height="58" rx="11" fill="#000" fill-opacity="0.45"/>
 
@@ -63,7 +63,7 @@
   <circle cx="272" cy="21" r="2.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
   <circle cx="188" cy="57" r="2.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
   <circle cx="272" cy="57" r="2.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
-  <text x="230" y="29" fill="#cbd5e1" font-size="8.2" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700" letter-spacing="0.09em">IAMBIC PADDLE</text>
+  <text x="230" y="29" fill="#cbd5e1" font-size="8.2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle" font-weight="700" letter-spacing="0.09em">IAMBIC PADDLE</text>
 
   <rect x="200" y="38" width="60" height="29" rx="5" fill="#0b101b" stroke="#334155" stroke-width="1"/>
 
@@ -90,6 +90,6 @@
     <line x1="259" y1="103" x2="259" y2="128" stroke="#f9a8d4" stroke-opacity="0.35" stroke-width="1.2" stroke-linecap="round"/>
   </g>
 
-  <text x="164" y="122" fill="#7dd3fc" font-size="9" font-family="JetBrains Mono, monospace" text-anchor="end" font-weight="700">L · DIT</text>
-  <text x="296" y="122" fill="#f9a8d4" font-size="9" font-family="JetBrains Mono, monospace" text-anchor="start" font-weight="700">R · DAH</text>
+  <text x="164" y="122" fill="#7dd3fc" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="end" font-weight="700">L · DIT</text>
+  <text x="296" y="122" fill="#f9a8d4" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="start" font-weight="700">R · DAH</text>
 </svg>

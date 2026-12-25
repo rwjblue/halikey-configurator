@@ -20,6 +20,6 @@
   <rect x="38" y="35" width="122" height="48" rx="2.5" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
   <circle cx="155" cy="40" r="3.4" fill="#22c55e" fill-opacity="0.22"/>
   <circle cx="155" cy="40" r="1.7" fill="#4ade80"/>
-  <text x="98" y="57" fill="#49b6ff" font-size="21" font-family="Raleway, sans-serif" font-weight="800" text-anchor="middle" letter-spacing="0.01em">HaliKey</text>
-  <text x="98" y="78" fill="#49b6ff" font-size="20" font-family="Raleway, sans-serif" font-weight="800" text-anchor="middle" letter-spacing="0.04em">MIDI</text>
+  <text x="98" y="57" fill="#49b6ff" font-size="21" font-family="system-ui, -apple-system, sans-serif" font-weight="800" text-anchor="middle" letter-spacing="0.01em">HaliKey</text>
+  <text x="98" y="78" fill="#49b6ff" font-size="20" font-family="system-ui, -apple-system, sans-serif" font-weight="800" text-anchor="middle" letter-spacing="0.04em">MIDI</text>
 </svg>

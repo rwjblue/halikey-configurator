@@ -145,6 +145,7 @@ function switchView(view, { updateUrl = true, push = false } = {}) {
   $("view-launchpad").hidden = nextView !== "launchpad";
   $("view-configurator").hidden = nextView !== "configurator";
   $("view-simulator").hidden = nextView !== "simulator";
+  document.documentElement.removeAttribute("data-initial-view");
 
   const isSim = nextView === "simulator";
   $("tab-configurator").classList.toggle("active", !isSim);

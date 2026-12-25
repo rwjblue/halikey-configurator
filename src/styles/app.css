@@ -5,8 +5,8 @@
 
 :root {
   color-scheme: light dark;
-  --font-sans: "Raleway", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 
   /* Halibut Electronics brand palette (Light) */
   --brand-navy: #000e38;
@@ -94,6 +94,11 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html { scroll-behavior: smooth; }
+
+/* Prevent first-paint flashes before app.ts hydrates */
+:root[data-banner-dismissed="1"] #unofficial-banner { display: none; }
+:root[data-initial-view="configurator"] #view-launchpad,
+:root[data-initial-view="simulator"] #view-launchpad { display: none; }
 
 body {
   margin: 0;
