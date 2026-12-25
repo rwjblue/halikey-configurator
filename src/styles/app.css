@@ -417,6 +417,11 @@ a:hover { text-decoration: underline; }
   border: 1px solid rgba(255, 255, 255, 0.25);
   background: rgba(255, 255, 255, 0.1);
   color: #dce7fa;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.status-pill:hover {
+  background: rgba(255, 255, 255, 0.18);
 }
 .status-pill[data-state="usb"] {
   background: rgba(0, 173, 100, 0.28);
@@ -427,6 +432,81 @@ a:hover { text-decoration: underline; }
   background: rgba(79, 195, 247, 0.22);
   border-color: var(--brand-sky);
   color: #b8ebff;
+}
+
+/* Slim persistent active-connection banner inside sticky header */
+.conn-banner {
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  background: #08281c;
+  color: #e6fff2;
+  font-size: 0.84rem;
+}
+.conn-banner[data-state="virtual"] {
+  background: #0e2442;
+  color: #e2f2ff;
+}
+.conn-banner-inner {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 7px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+.conn-banner-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.conn-banner-meta {
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+.conn-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: 0 0 9px;
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25);
+}
+.conn-banner[data-state="virtual"] .conn-dot {
+  background: #4fc3f7;
+  box-shadow: 0 0 0 3px rgba(79, 195, 247, 0.25);
+}
+.conn-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.conn-banner-btn {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font: 700 0.78rem var(--font-sans);
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s;
+}
+.conn-banner-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+.conn-banner-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.conn-banner-btn-disconnect {
+  border-color: rgba(255, 160, 160, 0.55);
+  background: rgba(239, 68, 68, 0.2);
+}
+.conn-banner-btn-disconnect:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.36);
 }
 
 .btn-icon {

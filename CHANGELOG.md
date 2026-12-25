@@ -6,6 +6,8 @@ This site deploys continuously from `main` without versioned releases. Notable u
 
 ### Added
 
+- Persistent **Active Connection Banner** inside the sticky header (shown across all views whenever connected over USB or in Practice Mode) with 1-click **Disconnect / Exit Practice**, **Save (`/save`)**, and **Back to Configurator** actions, plus an interactive header connection pill.
+- Decoupled **Interactive Simulator** model switching from the USB Configurator lock, so you can freely explore a simulated HaliKey Pro, MIDI+, MIDI, or Serial while keeping your physical USB HaliKey connected.
 - Added an [MIT License](LICENSE) (`"license": "MIT"` in `package.json`).
 - Automatic **zero-edit repository transfer & official branding detection** (`src/lib/site_config.ts`, `.github/workflows/pages.yml`): transferring or deploying under `Halibut-Electronics` (or serving from `*.halibut.com` / `halibut-electronics.github.io`) automatically derives `ASTRO_BASE`, canonical/OG URLs, and GitHub repo links from `actions/configure-pages` + `github.repository`, and switches off the `Unofficial · N1RWJ` badge and disclaimer banner with zero flash.
 - Model-agnostic **HaliKey Launchpad** landing page (`/`): connects and auto-detects any plugged-in HaliKey over USB (including 1-click **Reconnect** for previously authorized ports), offers a conditional **Jump back into a saved preset** shelf for returning operators, displays 4 visual hardware cards (`Pro`, `MIDI+`, `MIDI`, `Serial`), and supports global drag-and-drop for `.json` presets and `.dump.txt` files plus `?release=` and `?action=flash` deep links.

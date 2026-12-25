@@ -184,7 +184,7 @@ export function initConfigurator({
     for (const line of script.split("\n")) {
       if (line.trim()) virtualDevice.execCommand(line.trim(), performance.now());
     }
-    onSwitchView("simulator");
+    onSwitchView("simulator", { syncSimDevice: devId });
   }
 
   // WebSerial feature notice & authorized port 1-click reconnect check
@@ -754,6 +754,10 @@ export function initConfigurator({
       connected,
       kind: transport?.kind ?? "offline",
       label: transport?.label ?? "Offline",
+      deviceId: deviceShowInfo?.deviceId ?? null,
+      firmware: deviceShowInfo?.firmware ?? null,
+      isLegacy,
+      busy,
     });
   }
 
@@ -941,9 +945,21 @@ export function initConfigurator({
     if (transport) await transport.disconnect();
   });
 
-  $("btn-device-disconnect").addEventListener("click", async () => {
+  async function disconnectActiveTransport() {
     if (transport) await transport.disconnect();
-  });
+  }
+
+  async function saveActiveTransportNow() {
+    if (!transport?.connected || busy) return;
+    try {
+      const resp = await transport.sendCommand("/save");
+      setConnStatus(resp || "Sent /save.");
+    } catch (err: any) {
+      setConnStatus("", err.message);
+    }
+  }
+
+  $("btn-device-disconnect").addEventListener("click", disconnectActiveTransport);
 
   $("btn-device-read").addEventListener("click", async () => {
     if (!transport?.connected || busy) return;
@@ -971,15 +987,7 @@ export function initConfigurator({
     }
   });
 
-  $("btn-device-save").addEventListener("click", async () => {
-    if (!transport?.connected || busy) return;
-    try {
-      const resp = await transport.sendCommand("/save");
-      setConnStatus(resp || "Sent /save.");
-    } catch (err) {
-      setConnStatus("", err.message);
-    }
-  });
+  $("btn-device-save").addEventListener("click", saveActiveTransportNow);
 
   $("btn-copy-show").addEventListener("click", async () => {
     if (!rawShowText) return;
@@ -1487,6 +1495,9 @@ export function initConfigurator({
     connectUsb: (opts = {}) => connectTransport(new WebSerialTransport(), opts),
     reconnectAuthorizedPort: (opts = {}) => connectTransport(new WebSerialTransport(), { ...opts, port: authorizedPort }),
     connectVirtual: () => connectTransport(new VirtualTransport(virtualDevice)),
+    disconnect: disconnectActiveTransport,
+    saveNow: saveActiveTransportNow,
+    scrollToConnection: () => $("connection-section")?.scrollIntoView({ behavior: "smooth" }),
     openImportDump: openImportDumpModal,
     openFlasher: openFirmwareFlasher,
     importDroppedFile,

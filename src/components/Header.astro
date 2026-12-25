@@ -34,7 +34,7 @@ const site = getBuildSiteConfig();
     </nav>
 
     <div class="header-actions">
-      <span class="status-pill" id="header-connection-pill" data-state="offline">Offline</span>
+      <button type="button" class="status-pill" id="header-connection-pill" data-state="offline" title="Connection status">Offline</button>
       <a class="btn-icon" id="header-repo-link" href={site.repoUrl} target="_blank" rel="noopener" title="View source code and issues on GitHub">
         GitHub ↗
       </a>
@@ -56,6 +56,21 @@ const site = getBuildSiteConfig();
             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
           </svg>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="conn-banner" id="connection-banner" data-state="offline" role="region" aria-label="Active device connection" hidden>
+    <div class="conn-banner-inner">
+      <div class="conn-banner-left">
+        <span class="conn-dot" aria-hidden="true"></span>
+        <strong id="conn-banner-label">Connected</strong>
+        <span class="conn-banner-meta" id="conn-banner-meta"></span>
+      </div>
+      <div class="conn-banner-actions">
+        <button type="button" class="conn-banner-btn" id="btn-banner-open-config" hidden>Back to Configurator</button>
+        <button type="button" class="conn-banner-btn" id="btn-banner-save" hidden>Save (<code>/save</code>)</button>
+        <button type="button" class="conn-banner-btn conn-banner-btn-disconnect" id="btn-banner-disconnect">Disconnect</button>
       </div>
     </div>
   </div>

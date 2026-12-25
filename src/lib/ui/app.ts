@@ -64,6 +64,7 @@ const releaseRegistry = new ReleaseRegistry({
 });
 
 let activeDeviceModel = initialParams.device;
+let simDeviceModel = initialParams.device;
 let hasSelectedDevice = initialParams.hasExplicitDevice;
 let currentView = initialParams.view || (window.location.hash === "#simulator"
   ? "simulator"
@@ -80,6 +81,15 @@ let activeReleaseEntry = {
 };
 let deviceLocked = false;
 let connectionKind = "offline"; // "offline" | "virtual" | "webserial"
+let connectionState = {
+  connected: false,
+  kind: "offline",
+  label: "Offline",
+  deviceId: null as string | null,
+  firmware: null as string | null,
+  isLegacy: false,
+  busy: false,
+};
 
 function syncUrl({ push = false } = {}) {
   if (!history.replaceState) return;
@@ -97,7 +107,7 @@ function syncUrl({ push = false } = {}) {
     url.searchParams.delete("release");
     url.hash = "#simulator";
   } else {
-    url.searchParams.set("device", activeDeviceModel);
+    url.searchParams.set("device", currentView === "simulator" ? simDeviceModel : activeDeviceModel);
     url.hash = currentView === "simulator" ? "#simulator" : "#configurator";
   }
 
@@ -150,11 +160,17 @@ for (const btn of themeButtons) {
 }
 
 // View switching (Launchpad vs. Configurator Workspace vs. Simulator)
-function switchView(view, { updateUrl = true, push = false } = {}) {
+function switchView(view, { updateUrl = true, push = false, syncSimDevice = null }: { updateUrl?: boolean; push?: boolean; syncSimDevice?: string | null } = {}) {
   const nextView = view === "simulator"
     ? "simulator"
     : (view === "launchpad" && !deviceLocked ? "launchpad" : "configurator");
   currentView = nextView;
+  if (syncSimDevice) {
+    simDeviceModel = getDeviceProfile(syncSimDevice).id;
+    hasSelectedDevice = true;
+    renderDeviceBar();
+    simulator?.refreshDevice?.();
+  }
   if (nextView === "launchpad" && !deviceLocked) {
     hasSelectedDevice = false;
   }
@@ -180,6 +196,7 @@ function switchView(view, { updateUrl = true, push = false } = {}) {
     configurator?.refreshStickyBar?.();
   }
 
+  renderConnectionBanner();
   if (updateUrl) syncUrl({ push });
   window.scrollTo({ top: 0, behavior: "instant" });
 }
@@ -209,7 +226,8 @@ $("btn-back-launchpad").addEventListener("click", () => {
 });
 
 // Workspace & Simulator model chips + release selector
-const devicePills = [...document.querySelectorAll<HTMLButtonElement>(".model-chip[data-device-choice]")];
+const configDevicePills = [...document.querySelectorAll<HTMLButtonElement>("#workspace-model-chips .model-chip[data-device-choice]")];
+const simDevicePills = [...document.querySelectorAll<HTMLButtonElement>("#sim-workbench .model-chip[data-device-choice]")];
 const releaseSelect = $("select-firmware-release");
 const releaseBadge = $("release-source-badge");
 
@@ -237,15 +255,77 @@ function ensureReleaseOption(version, label = null) {
   }
 }
 
+function renderConnectionBanner() {
+  const banner = $("connection-banner");
+  const pill = $("header-connection-pill");
+  if (!banner || !pill) return;
+
+  const { connected, kind, label, deviceId, firmware, isLegacy, busy } = connectionState;
+  const profile = getDeviceProfile(activeDeviceModel);
+  const stateAttr = connected ? (kind === "webserial" ? "usb" : "virtual") : "offline";
+
+  pill.dataset.state = stateAttr;
+  banner.dataset.state = stateAttr;
+  banner.hidden = !connected;
+
+  if (!connected) {
+    pill.textContent = "Offline";
+    pill.title = "No HaliKey connected — click to connect over USB";
+  } else if (kind === "virtual") {
+    pill.textContent = `Practice · ${profile.shortName}`;
+    pill.title = "Practice Mode active (simulated HaliKey) — click to jump to connection controls";
+    $("conn-banner-label").textContent = `Practice Mode · Simulated ${profile.name}`;
+    $("conn-banner-meta").textContent = currentView === "simulator"
+      ? "Changes in Configurator stay in your browser."
+      : "Editing simulated hardware — nothing is sent over USB.";
+    $("btn-banner-disconnect").textContent = "Exit Practice";
+    $("btn-banner-save").hidden = true;
+  } else {
+    const shortTag = deviceId ? `${profile.shortName}-${deviceId}` : profile.shortName;
+    pill.textContent = `USB · ${shortTag}`;
+    pill.title = `Connected: ${label} — click to jump to connection controls`;
+    $("conn-banner-label").textContent = `Connected over USB · ${label}`;
+    const fwNote = firmware ? `fw ${firmware}` : "";
+    const simHint = currentView === "simulator"
+      ? "Simulator switches models freely while USB stays connected"
+      : "";
+    $("conn-banner-meta").textContent = [fwNote, simHint].filter(Boolean).join(" · ");
+    $("btn-banner-disconnect").textContent = "Disconnect";
+    $("btn-banner-save").hidden = isLegacy;
+    $("btn-banner-save").disabled = busy;
+  }
+
+  $("btn-banner-disconnect").disabled = busy;
+  $("btn-banner-open-config").hidden = !connected || currentView === "configurator";
+
+  // Disable Practice Mode button in Simulator while a real USB device is connected
+  const simLinkBtn = $("btn-sim-connect-config");
+  if (simLinkBtn) {
+    const usbActive = connected && kind === "webserial";
+    simLinkBtn.disabled = usbActive;
+    simLinkBtn.title = usbActive
+      ? "Disconnect your USB HaliKey in the top bar first to open Practice Mode"
+      : "Connect the Configurator to this simulated HaliKey for Practice Mode";
+  }
+}
+
 function renderDeviceBar() {
   const profile = getDeviceProfile(activeDeviceModel);
   const isSerial = !profile.hasFirmware;
 
-  for (const pill of devicePills) {
+  for (const pill of configDevicePills) {
     const active = pill.dataset.deviceChoice === activeDeviceModel;
     pill.classList.toggle("active", active);
     pill.setAttribute("aria-pressed", String(active));
     pill.disabled = deviceLocked && !active;
+  }
+
+  // Simulator model chips stay freely switchable even while a USB device is connected!
+  for (const pill of simDevicePills) {
+    const active = pill.dataset.deviceChoice === simDeviceModel;
+    pill.classList.toggle("active", active);
+    pill.setAttribute("aria-pressed", String(active));
+    pill.disabled = false;
   }
 
   $("btn-back-launchpad").hidden = deviceLocked;
@@ -253,7 +333,7 @@ function renderDeviceBar() {
   const lockLbl = $("workspace-usb-lock-label");
   if (deviceLocked) {
     lockLbl.hidden = false;
-    lockLbl.textContent = `Connected over USB · ${profile.name} (${activeReleaseEntry?.requestedVersion || DEFAULT_FIRMWARE_VERSION})`;
+    lockLbl.textContent = `Configurator locked to connected ${profile.name} (${activeReleaseEntry?.requestedVersion || DEFAULT_FIRMWARE_VERSION})`;
   } else {
     lockLbl.hidden = true;
   }
@@ -296,19 +376,27 @@ const configurator = initConfigurator({
   getActiveRelease: () => activeReleaseEntry,
   getCurrentView: () => currentView,
   onDeviceChange: ({ deviceModel, releaseEntry, locked, enterWorkspace = false }) => {
+    const wasLocked = deviceLocked;
     if (deviceModel) {
       activeDeviceModel = getDeviceProfile(deviceModel).id;
       hasSelectedDevice = true;
     }
     if (releaseEntry) activeReleaseEntry = releaseEntry;
     if (typeof locked === "boolean") deviceLocked = locked;
-    if (activeDeviceModel !== "serial") {
-      const targetFw = activeReleaseEntry?.resolvedVersion || DEFAULT_FIRMWARE_VERSION;
-      if (virtualDevice.deviceModel !== activeDeviceModel || virtualDevice.firmwareVersion !== targetFw) {
-        virtualDevice.setDeviceModel(activeDeviceModel, { firmwareVersion: targetFw, now: performance.now() });
+    // Sync simulator to the newly connected/selected model when first connecting or offline
+    if (deviceModel && (!wasLocked || !deviceLocked)) {
+      simDeviceModel = activeDeviceModel;
+    }
+    if (simDeviceModel !== "serial") {
+      const targetFw = (!deviceLocked || simDeviceModel === activeDeviceModel)
+        ? (activeReleaseEntry?.resolvedVersion || DEFAULT_FIRMWARE_VERSION)
+        : DEFAULT_FIRMWARE_VERSION;
+      if (virtualDevice.deviceModel !== simDeviceModel || virtualDevice.firmwareVersion !== targetFw) {
+        virtualDevice.setDeviceModel(simDeviceModel, { firmwareVersion: targetFw, now: performance.now() });
       }
     }
     renderDeviceBar();
+    renderConnectionBanner();
     if (enterWorkspace && currentView === "launchpad") {
       switchView("configurator", { push: true });
     } else {
@@ -316,18 +404,11 @@ const configurator = initConfigurator({
     }
     simulator.refreshDevice();
   },
-  onSwitchView: (v) => switchView(v, { push: true }),
-  onConnectionChange: ({ connected, kind, label }) => {
-    connectionKind = connected ? kind : "offline";
-    const pill = $("header-connection-pill");
-    pill.dataset.state = connected ? (kind === "webserial" ? "usb" : "virtual") : "offline";
-    if (!connected) {
-      pill.textContent = "Offline";
-    } else if (kind === "virtual") {
-      pill.textContent = `Practice Mode · ${getDeviceProfile(activeDeviceModel).shortName}`;
-    } else {
-      pill.textContent = label;
-    }
+  onSwitchView: (v, opts) => switchView(v, { push: true, ...(opts || {}) }),
+  onConnectionChange: (info) => {
+    connectionKind = info.connected ? info.kind : "offline";
+    connectionState = { ...connectionState, ...info };
+    renderConnectionBanner();
     renderDeviceBar();
   },
 });
@@ -335,30 +416,55 @@ const configurator = initConfigurator({
 const simulator = initSimulator({
   virtualDevice,
   audioEngine,
-  getActiveDevice: () => activeDeviceModel,
-  getActiveRelease: () => activeReleaseEntry,
+  getActiveDevice: () => simDeviceModel,
+  getActiveRelease: () => (simDeviceModel === activeDeviceModel ? activeReleaseEntry : null),
   hasSelectedDevice: () => hasSelectedDevice || deviceLocked,
   onSelectDevice: (modelId) => {
-    selectDeviceModel(modelId, { push: true });
+    selectSimDeviceModel(modelId, { push: true });
   },
   onMidiDeviceDetected: (modelId) => {
-    if (deviceLocked || !modelId) return;
+    if (!modelId) return;
     // MIDI and MIDI+ may share the USB MIDI product string "HaliKey MIDI"; preserve an explicit MIDI+ choice.
-    if (modelId === "midi" && hasSelectedDevice && activeDeviceModel === "midi-plus") return;
-    selectDeviceModel(modelId, { push: false });
+    if (modelId === "midi" && hasSelectedDevice && simDeviceModel === "midi-plus") return;
+    selectSimDeviceModel(modelId, { push: false });
   },
   onLinkConfigurator: () => {
+    if (deviceLocked) return;
     hasSelectedDevice = true;
+    if (simDeviceModel !== activeDeviceModel) {
+      selectDeviceModel(simDeviceModel, { push: false });
+    }
     switchView("configurator", { push: true });
     configurator.connectVirtual();
   },
 });
+
+async function selectSimDeviceModel(deviceModel, { updateUrl = true, push = false } = {}) {
+  if (!deviceLocked) {
+    return selectDeviceModel(deviceModel, { updateUrl, push });
+  }
+  const nextId = getDeviceProfile(deviceModel).id;
+  const changed = nextId !== simDeviceModel;
+  simDeviceModel = nextId;
+  hasSelectedDevice = true;
+  if (nextId !== "serial" && (changed || virtualDevice.deviceModel !== nextId)) {
+    virtualDevice.setDeviceModel(nextId, { now: performance.now() });
+    if (!virtualDevice.config.messages["1"]) {
+      virtualDevice.execCommand("/msg 1 cq cq de n6mts n6mts k", performance.now());
+      virtualDevice.saveNow(performance.now());
+    }
+  }
+  renderDeviceBar();
+  simulator.refreshDevice();
+  if (updateUrl) syncUrl({ push });
+}
 
 async function selectDeviceModel(deviceModel, { updateUrl = true, push = false, openWorkspace = false } = {}) {
   if (deviceLocked) return;
   const nextId = getDeviceProfile(deviceModel).id;
   const changed = nextId !== activeDeviceModel;
   activeDeviceModel = nextId;
+  simDeviceModel = nextId;
   hasSelectedDevice = true;
 
   if (nextId !== "serial") {
@@ -386,9 +492,27 @@ async function selectDeviceModel(deviceModel, { updateUrl = true, push = false, 
   }
 }
 
-for (const pill of devicePills) {
+for (const pill of configDevicePills) {
   pill.addEventListener("click", () => selectDeviceModel(pill.dataset.deviceChoice, { push: true }));
 }
+for (const pill of simDevicePills) {
+  pill.addEventListener("click", () => selectSimDeviceModel(pill.dataset.deviceChoice, { push: true }));
+}
+
+// Persistent connection banner & interactive header status pill
+$("btn-banner-disconnect").addEventListener("click", () => configurator.disconnect());
+$("btn-banner-save").addEventListener("click", () => configurator.saveNow());
+$("btn-banner-open-config").addEventListener("click", () => {
+  switchView("configurator", { push: true });
+});
+$("header-connection-pill").addEventListener("click", () => {
+  if (connectionState.connected) {
+    if (currentView !== "configurator") switchView("configurator", { push: true });
+    configurator.scrollToConnection();
+  } else {
+    configurator.connectUsb({ fromLaunchpad: currentView === "launchpad" });
+  }
+});
 
 // Launchpad model cards & quick actions
 for (const card of document.querySelectorAll<HTMLButtonElement>(".launch-model-card[data-launch-device]")) {
@@ -419,6 +543,7 @@ releaseSelect.addEventListener("change", async () => {
   activeReleaseEntry = await releaseRegistry.resolveRelease(version, { legacy: isOriginal });
   if (isOriginal && activeDeviceModel !== "midi") {
     activeDeviceModel = "midi";
+    simDeviceModel = "midi";
     virtualDevice.setDeviceModel("midi", { now: performance.now() });
   }
   virtualDevice.setFirmwareVersion(version, performance.now());
@@ -466,6 +591,9 @@ window.addEventListener("popstate", (ev) => {
     const targetView = (st?.view === "simulator" || params.view === "simulator" || window.location.hash === "#simulator")
       ? "simulator"
       : "configurator";
+    if (targetView === "simulator" && params.hasExplicitDevice) {
+      selectSimDeviceModel(params.device, { updateUrl: false });
+    }
     switchView(targetView, { updateUrl: false });
     return;
   }
