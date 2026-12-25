@@ -36,37 +36,66 @@ export function initFlasherModal(deps: FlasherModalDeps) {
     el.scrollTop = el.scrollHeight;
   }
 
+  function getCurrentUf2Url(): string {
+    return deps.getActiveReleaseEntry()?.schema?.artifacts?.uf2 || DEFAULT_UF2_URL;
+  }
+
+  function getFilenameFromUrl(url: string): string {
+    try {
+      return new URL(url).pathname.split("/").pop() || "firmware-current.uf2";
+    } catch {
+      return "firmware-current.uf2";
+    }
+  }
+
+  function syncDirectLinks(url: string) {
+    const filename = getFilenameFromUrl(url);
+    for (const id of ["link-flasher-direct-uf2", "btn-flasher-download"]) {
+      const link = $(id) as HTMLAnchorElement | null;
+      if (!link) continue;
+      link.href = url;
+      link.download = filename;
+    }
+    const direct = $("link-flasher-direct-uf2") as HTMLAnchorElement | null;
+    if (direct) direct.textContent = `Download ${filename}`;
+  }
+
+  function setUf2Badges(text: string, className: string) {
+    $("flasher-uf2-badge").textContent = text;
+    $("flasher-uf2-badge").className = className;
+    const manualBadge = $("flasher-manual-uf2-badge");
+    if (manualBadge) {
+      manualBadge.textContent = text;
+      manualBadge.className = className;
+    }
+  }
+
   function updateFlasherButtons() {
     const supported = isFlasherSupported();
-    $("btn-flasher-write").hidden = !supported;
     $("btn-flasher-write").disabled = !(supported && flasherDrive && flasherUf2);
-    const dlBtn = $("btn-flasher-download");
-    if (dlBtn) {
-      dlBtn.disabled = !flasherUf2;
-      dlBtn.classList.toggle("btn-primary", !supported);
-      dlBtn.classList.toggle("btn-secondary", supported);
-    }
   }
 
   async function loadLatestUf2() {
     $("flasher-error").textContent = "";
-    $("flasher-uf2-badge").textContent = "Fetching…";
+    const uf2Url = getCurrentUf2Url();
+    syncDirectLinks(uf2Url);
+    setUf2Badges("Fetching…", "badge");
     try {
-      const uf2Url = deps.getActiveReleaseEntry()?.schema?.artifacts?.uf2 || DEFAULT_UF2_URL;
       const expectedSha256 = uf2Url === DEFAULT_UF2_URL
         ? (deps.releaseRegistry?.getCurrentManifest?.()?.sha256 || null)
         : null;
       flasherUf2 = await fetchUf2Binary(uf2Url, { onLog: logFlasher, expectedSha256 });
       const sizeKb = (flasherUf2.arrayBuffer.byteLength / 1024).toFixed(0);
-      $("flasher-uf2-badge").textContent = flasherUf2.sha256Verified
-        ? `${flasherUf2.name} (${sizeKb} KiB · SHA-256 ✓)`
-        : `${flasherUf2.name} (${sizeKb} KiB)`;
-      $("flasher-uf2-badge").className = "badge badge-accent";
+      setUf2Badges(
+        flasherUf2.sha256Verified
+          ? `${flasherUf2.name} (${sizeKb} KiB · SHA-256 ✓)`
+          : `${flasherUf2.name} (${sizeKb} KiB)`,
+        "badge badge-accent",
+      );
     } catch (err: any) {
       flasherUf2 = null;
-      $("flasher-uf2-badge").textContent = "Fetch failed";
-      $("flasher-uf2-badge").className = "badge";
-      $("flasher-error").textContent = err?.message || "Could not download latest UF2. You can still load a local .uf2 file.";
+      setUf2Badges("Fetch failed", "badge");
+      $("flasher-error").textContent = err?.message || "Could not verify latest UF2 automatically. You can still use the direct download link or load a local .uf2 file.";
     }
     updateFlasherButtons();
   }
@@ -83,21 +112,34 @@ export function initFlasherModal(deps: FlasherModalDeps) {
     $("flasher-drive-badge").textContent = "Not picked";
     $("flasher-drive-badge").className = "badge";
     const latest = deps.releaseRegistry?.getLatestVersion?.() || "2026-12-21.0";
-    $("flasher-subtitle").innerHTML = `Latest unified firmware: <code>${latest}</code> — one <code>.uf2</code> works on HaliKey MIDI, MIDI+, and Pro (Chrome/Edge desktop).`;
+    $("flasher-subtitle").innerHTML = `Latest unified firmware: <code>${latest}</code> — one <code>.uf2</code> works on HaliKey MIDI, MIDI+, and Pro.`;
+
+    syncDirectLinks(getCurrentUf2Url());
 
     const supported = isFlasherSupported();
+    $("flasher-step-2-title").textContent = supported
+      ? "2. Pick the Bootloader USB Drive"
+      : "2. Download & Copy Firmware (.uf2)";
     $("flasher-fs-unsupported").hidden = supported;
     $("flasher-drive-hint").hidden = !supported;
     $("flasher-drive-actions").hidden = !supported;
+    $("flasher-step-3").hidden = !supported;
     if (!supported) {
-      $("flasher-drive-badge").textContent = "Manual drag-and-drop";
-      logFlasher("Direct drive picker (showDirectoryPicker) is not enabled in this browser. Use 'Download verified .uf2' in Step 3 and drag it onto RPI-RP2 / RP2350.");
+      $("flasher-drive-badge").textContent = "Manual copy";
+      logFlasher("Direct drive picker (showDirectoryPicker) is disabled in this browser. Use the direct download link in Step 2 (or Right-click → Save Link As… straight onto RPI-RP2 / RP2350).");
     }
 
     $("dialog-firmware-flasher").showModal();
     if (!flasherUf2) {
       loadLatestUf2();
     } else {
+      const sizeKb = (flasherUf2.arrayBuffer.byteLength / 1024).toFixed(0);
+      setUf2Badges(
+        flasherUf2.sha256Verified
+          ? `${flasherUf2.name} (${sizeKb} KiB · SHA-256 ✓)`
+          : `${flasherUf2.name} (${sizeKb} KiB)`,
+        "badge badge-accent",
+      );
       updateFlasherButtons();
     }
   }
@@ -155,26 +197,20 @@ export function initFlasherModal(deps: FlasherModalDeps) {
       } else {
         const msg = err?.message || String(err) || "Drive selection failed.";
         logFlasher(`Drive picker error (${err?.name || "Error"}): ${msg}`);
-        $("flasher-error").textContent = `${msg} You can also click "Download verified .uf2" below and drag it onto RPI-RP2 / RP2350 in Finder.`;
+        $("flasher-error").textContent = `${msg} You can also click "Download .uf2" below (or Right-click → Save Link As…) to save straight onto RPI-RP2 / RP2350.`;
       }
     }
   });
 
-  $("btn-flasher-download").addEventListener("click", () => {
-    if (!flasherUf2) return;
-    const blob = new Blob([flasherUf2.arrayBuffer], { type: "application/octet-stream" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = flasherUf2.name || "firmware-current.uf2";
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    $("flasher-step-3").classList.add("is-done");
-    logFlasher(`Downloaded ${a.download} — drag it onto the RPI-RP2 or RP2350 drive in Finder/Explorer to flash.`);
-    deps.setConnStatus(`Downloaded ${a.download}. Drag it onto your RPI-RP2 / RP2350 drive; your HaliKey will reboot automatically.`);
-  });
+  function onDirectDownloadClick(stepId: string) {
+    const filename = getFilenameFromUrl(getCurrentUf2Url());
+    $(stepId).classList.add("is-done");
+    logFlasher(`Downloading ${filename} — copy it onto the RPI-RP2 or RP2350 drive in Finder/Explorer (or use Right-click → Save Link As… to save directly onto the drive).`);
+    deps.setConnStatus(`Downloading ${filename}. Copy it onto your RPI-RP2 / RP2350 drive; your HaliKey will flash and reboot automatically.`);
+  }
+
+  $("link-flasher-direct-uf2").addEventListener("click", () => onDirectDownloadClick("flasher-step-2"));
+  $("btn-flasher-download").addEventListener("click", () => onDirectDownloadClick("flasher-step-3"));
 
   $("btn-flasher-local-uf2").addEventListener("click", () => $("file-flasher-uf2").click());
   $("file-flasher-uf2").addEventListener("change", async (e: any) => {
