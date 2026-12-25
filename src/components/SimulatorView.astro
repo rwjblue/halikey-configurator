@@ -1,5 +1,5 @@
 ---
-import { DEVICE_LIST } from "../data/devices/index.ts";
+import { DEVICE_LIST, PRIMARY_DEVICE_LIST } from "../data/devices/index.ts";
 import iambicPaddleSvg from "../assets/devices/iambic-paddle.svg?raw";
 import DeviceCard from "./DeviceCard.astro";
 ---
@@ -36,7 +36,7 @@ import DeviceCard from "./DeviceCard.astro";
       <span class="small muted">You can switch models anytime</span>
     </div>
     <div class="launch-models-grid" id="sim-chooser-grid">
-      {DEVICE_LIST.map((device) => (
+      {PRIMARY_DEVICE_LIST.map((device) => (
         <DeviceCard device={device} variant="simulator" />
       ))}
     </div>

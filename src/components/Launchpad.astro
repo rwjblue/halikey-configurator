@@ -1,5 +1,5 @@
 ---
-import { DEVICE_LIST } from "../data/devices/index.ts";
+import { PRIMARY_DEVICE_LIST } from "../data/devices/index.ts";
 import DeviceCard from "./DeviceCard.astro";
 ---
 <section id="view-launchpad" class="view-section" aria-label="HaliKey Start Screen">
@@ -59,13 +59,13 @@ import DeviceCard from "./DeviceCard.astro";
     </div>
 
     <div class="launch-models-grid">
-      {DEVICE_LIST.map((device) => (
+      {PRIMARY_DEVICE_LIST.map((device) => (
         <DeviceCard device={device} variant="launchpad" />
       ))}
     </div>
 
     <p class="small muted" style="margin: 0;">
-      Not sure if yours is MIDI or MIDI+? They're two hardware revisions of HaliKey MIDI — look for the <strong>+</strong> printed on the case (2027+ units), or plug it in above and we'll detect it for you.
+      Have a 2027+ <strong>HaliKey MIDI+</strong> (3-input TRRS)? Pick <strong>HaliKey MIDI</strong> above and switch to MIDI+ inside — or plug it in above and we'll detect it automatically.
     </p>
   </section>
 

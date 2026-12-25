@@ -53,7 +53,14 @@ export const DEVICE_CATALOG: Readonly<Record<DeviceId, DeviceCatalogEntry>> = Ob
 
 export const DEVICE_LIST: readonly DeviceCatalogEntry[] = Object.freeze([
   DEVICE_CATALOG.pro,
+  DEVICE_CATALOG.midi,
   DEVICE_CATALOG["midi-plus"],
+  DEVICE_CATALOG.serial,
+]);
+
+/** Primary product families shown on the Launchpad and Simulator entry pickers. */
+export const PRIMARY_DEVICE_LIST: readonly DeviceCatalogEntry[] = Object.freeze([
+  DEVICE_CATALOG.pro,
   DEVICE_CATALOG.midi,
   DEVICE_CATALOG.serial,
 ]);
