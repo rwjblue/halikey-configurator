@@ -8,7 +8,7 @@
           They use RS-232 flow-control lines directly, with no firmware to flash, no serial CLI, and no stored CW messages — all setup happens in your radio software.
         </p>
       </div>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-serial-open-sim">Test CTS / DSR Signals in Simulator →</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-serial-open-sim">Open CTS / DSR Signal Visualizer →</button>
     </div>
     <div id="serial-panel-mount" class="panel-mount"></div>
   </section>
@@ -31,32 +31,34 @@
       <p class="small muted">
         HaliKey Serial appears as an FTDI USB Serial Port (Windows may require <a href="https://ftdichip.com/drivers/vcp-drivers/" target="_blank" rel="noopener">FTDI VCP drivers ↗</a>). iOS/iPadOS and web browsers cannot read serial flow-control lines — use HaliKey MIDI/MIDI+ or Pro for those platforms.
       </p>
-      <table class="serial-software-table">
-        <thead>
-          <tr>
-            <th>Software</th>
-            <th>Configuration</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>SmartSDR for Windows</strong><br /><span class="small muted">(PTT only)</span></td>
-            <td>SmartSDR CAT → Add Port: Protocol <code>PTT</code>, Type <code>Serial (Existing)</code>, select COM port, enable <code>RTS</code> (not DTR), Polarity <code>Active Low</code>. Set Mic input to <code>PC</code> with <code>DAX</code> off.</td>
-          </tr>
-          <tr>
-            <td><strong>NetKeyer</strong><br /><span class="small muted">(CW + PTT for Flex)</span></td>
-            <td>Input Type: <code>Serial Port (HaliKey v1)</code>, select COM port, and click <strong>Connect</strong>.</td>
-          </tr>
-          <tr>
-            <td><strong>Ham Radio Apps</strong><br /><span class="small muted">(macOS only)</span></td>
-            <td><code>Tools → CW Keyer</code> → select <code>usbserial-…</code> → click <strong>Enable</strong> → check <strong>For CW</strong> / <strong>For PTT</strong> with Serial Pin set to <code>CTS</code>.</td>
-          </tr>
-          <tr>
-            <td><strong>Software Defined Connectors</strong></td>
-            <td>Select the FTDI COM/serial port and map <code>CTS</code> (Tip: Left / PTT) and <code>DSR</code>/<code>DCD</code> (Ring: Right).</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table class="serial-software-table">
+          <thead>
+            <tr>
+              <th>Software</th>
+              <th>Configuration</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>SmartSDR for Windows</strong><br /><span class="small muted">(PTT only)</span></td>
+              <td>SmartSDR CAT → Add Port: Protocol <code>PTT</code>, Type <code>Serial (Existing)</code>, select COM port, enable <code>RTS</code> (not DTR), Polarity <code>Active Low</code>. Set Mic input to <code>PC</code> with <code>DAX</code> off.</td>
+            </tr>
+            <tr>
+              <td><strong>NetKeyer</strong><br /><span class="small muted">(CW + PTT for Flex)</span></td>
+              <td>Input Type: <code>Serial Port (HaliKey v1)</code>, select COM port, and click <strong>Connect</strong>.</td>
+            </tr>
+            <tr>
+              <td><strong>Ham Radio Apps</strong><br /><span class="small muted">(macOS only)</span></td>
+              <td><code>Tools → CW Keyer</code> → select <code>usbserial-…</code> → click <strong>Enable</strong> → check <strong>For CW</strong> / <strong>For PTT</strong> with Serial Pin set to <code>CTS</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Software Defined Connectors</strong></td>
+              <td>Select the FTDI COM/serial port and map <code>CTS</code> (Tip: Left / PTT) and <code>DSR</code>/<code>DCD</code> (Ring: Right).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   </div>
 </div>

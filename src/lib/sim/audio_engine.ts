@@ -173,11 +173,12 @@ export class HaliKeyAudioEngine {
     const now = ctx.currentTime;
     const ramp = Math.max(0.001, Math.min(0.02, rampMs / 1000));
     const dur = durationMs / 1000;
+    const effRamp = Math.min(ramp, dur / 2);
     osc.type = "sine";
     osc.frequency.value = Math.max(10, Math.min(4000, freq));
     env.gain.setValueAtTime(0, now);
-    env.gain.linearRampToValueAtTime(0.28, now + ramp);
-    env.gain.setValueAtTime(0.28, now + Math.max(ramp, dur - ramp));
+    env.gain.linearRampToValueAtTime(0.28, now + effRamp);
+    env.gain.setValueAtTime(0.28, now + Math.max(effRamp, dur - effRamp));
     env.gain.linearRampToValueAtTime(0, now + dur);
     osc.connect(env);
     env.connect(ctx.destination);
@@ -209,9 +210,10 @@ export class HaliKeyAudioEngine {
     for (const seg of timeline) {
       const dur = seg.durationMs / 1000;
       if (seg.on) {
+        const effRamp = Math.min(ramp, dur / 2);
         env.gain.setValueAtTime(0, t);
-        env.gain.linearRampToValueAtTime(0.28, t + Math.min(ramp, dur / 2));
-        env.gain.setValueAtTime(0.28, t + Math.max(ramp, dur - ramp));
+        env.gain.linearRampToValueAtTime(0.28, t + effRamp);
+        env.gain.setValueAtTime(0.28, t + Math.max(effRamp, dur - effRamp));
         env.gain.linearRampToValueAtTime(0, t + dur);
       }
       t += dur;

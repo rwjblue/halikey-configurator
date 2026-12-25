@@ -626,6 +626,7 @@ export function initConfigurator({
     if (!connected) {
       $("diff-review-panel").hidden = true;
       if (stickyBar) stickyBar.hidden = true;
+      document.body.classList.remove("has-sticky-save-bar");
       return;
     }
 
@@ -641,10 +642,12 @@ export function initConfigurator({
       $("btn-toggle-review").disabled = true;
       $("diff-review-panel").hidden = true;
       if (stickyBar) stickyBar.hidden = true;
+      document.body.classList.remove("has-sticky-save-bar");
     } else {
       const label = `${changes.length} pending ${changes.length === 1 ? "change" : "changes"} (${commands.length} serial ${commands.length === 1 ? "command" : "commands"})`;
       $("diff-summary").textContent = label;
       $("btn-toggle-review").disabled = false;
+      const showSticky = Boolean(stickyBar && inConfigurator);
       if (stickyBar) {
         stickyBar.hidden = !inConfigurator;
         $("sticky-save-summary").textContent = `${changes.length} unsaved ${changes.length === 1 ? "change" : "changes"} for ${profile.name}`;
@@ -652,13 +655,20 @@ export function initConfigurator({
           ? `Review & Apply (Practice)`
           : `Review & Save to ${profile.shortName}`;
       }
+      document.body.classList.toggle("has-sticky-save-bar", showSticky);
       const list = $("diff-list");
       list.textContent = "";
       for (const ch of changes) {
         const li = document.createElement("li");
-        li.innerHTML = `<strong>${ch.label}:</strong> <span class="diff-before"></span> → <span class="diff-after"></span>`;
-        li.querySelector(".diff-before").textContent = ch.before;
-        li.querySelector(".diff-after").textContent = ch.after;
+        const strong = document.createElement("strong");
+        strong.textContent = `${ch.label}:`;
+        const beforeSpan = document.createElement("span");
+        beforeSpan.className = "diff-before";
+        beforeSpan.textContent = ch.before;
+        const afterSpan = document.createElement("span");
+        afterSpan.className = "diff-after";
+        afterSpan.textContent = ch.after;
+        li.append(strong, document.createTextNode(" "), beforeSpan, document.createTextNode(" → "), afterSpan);
         list.append(li);
       }
       const previewCmds = $("chk-auto-save-write").checked ? [...commands, "/save"] : commands;
@@ -699,11 +709,14 @@ export function initConfigurator({
         deviceShowInfo?.disabledInputs?.length ? `Disabled at boot: ${deviceShowInfo.disabledInputs.join(", ")}` : null,
       ].filter(Boolean);
       infoStrip.textContent = parts.join("  ·  ");
-      if (deviceShowInfo?.deviceId && !$("input-device-id").value) {
+      if (deviceShowInfo?.deviceId && $("input-device-id").dataset.forDevice !== deviceShowInfo.deviceId) {
         $("input-device-id").value = deviceShowInfo.deviceId;
+        $("input-device-id").dataset.forDevice = deviceShowInfo.deviceId;
       }
     } else {
       infoStrip.hidden = true;
+      $("input-device-id").value = "";
+      delete $("input-device-id").dataset.forDevice;
     }
 
     // Original pre-rewrite HaliKey MIDI firmware banner
@@ -769,14 +782,39 @@ export function initConfigurator({
         flashBtn.textContent = "Update Firmware…";
         flashBtn.addEventListener("click", () => openFirmwareFlasher());
         headRow.append(strong, flashBtn);
-        p.innerHTML =
-          `Configurator loaded the ${rel.source === "remote" ? "exact release-tree" : "compatible"} schema for <code>${rel.requestedVersion}</code>. ` +
-          `Update right here or via the <a href="${FLASHER_URL}" target="_blank" rel="noopener">Halibut Firmware Updater ↗</a> (export a JSON or <code>/dump</code> backup first).`;
+
+        const reqCode = document.createElement("code");
+        reqCode.textContent = String(rel.requestedVersion);
+        const flasherLink = document.createElement("a");
+        flasherLink.href = FLASHER_URL;
+        flasherLink.target = "_blank";
+        flasherLink.rel = "noopener";
+        flasherLink.textContent = "Halibut Firmware Updater ↗";
+        const dumpCode = document.createElement("code");
+        dumpCode.textContent = "/dump";
+        p.append(
+          document.createTextNode(`Configurator loaded the ${rel.source === "remote" ? "exact release-tree" : "compatible"} schema for `),
+          reqCode,
+          document.createTextNode(". Update right here or via the "),
+          flasherLink,
+          document.createTextNode(" (export a "),
+          dumpCode,
+          document.createTextNode(" backup first)."),
+        );
       } else {
         strong.textContent = `Using bundled schema for firmware ${rel.requestedVersion}`;
         headRow.append(strong);
-        p.innerHTML =
-          `No published <code>releases/${rel.requestedVersion}/schema.json</code> was reachable yet; falling back cleanly to the bundled <code>${rel.resolvedVersion}</code> schema.`;
+        const pathCode = document.createElement("code");
+        pathCode.textContent = `releases/${rel.requestedVersion}/schema.json`;
+        const resCode = document.createElement("code");
+        resCode.textContent = String(rel.resolvedVersion);
+        p.append(
+          document.createTextNode("No published "),
+          pathCode,
+          document.createTextNode(" was reachable yet; falling back cleanly to the bundled "),
+          resCode,
+          document.createTextNode(" schema."),
+        );
       }
       updateBanner.append(headRow, p);
     } else {
@@ -807,7 +845,13 @@ export function initConfigurator({
   function render() {
     renderDeviceChrome();
     const profile = activeProfile();
-    if (!profile.hasFirmware) return;
+    if (!profile.hasFirmware) {
+      $("diff-bar").hidden = true;
+      $("diff-review-panel").hidden = true;
+      if ($("sticky-save-bar")) $("sticky-save-bar").hidden = true;
+      document.body.classList.remove("has-sticky-save-bar");
+      return;
+    }
     const effective = getEffectiveConfig();
     const { digital, knobs } = activeMappingInputs();
 
@@ -878,9 +922,9 @@ export function initConfigurator({
       });
       refreshBuiltinSelect(state.deviceModel);
 
-      // Restore cached draft for the detected model if one exists (and wasn't just launched fresh from /)
+      // Restore cached draft for the detected model if one exists
       const cached = draftsByDevice[state.deviceModel];
-      if (!fromLaunchpad && cached && draft.device !== state.deviceModel) {
+      if (cached && draft.device !== state.deviceModel) {
         draft = cached.draft;
         draftDirty = cached.dirty;
         draftOrigin = cached.origin;
@@ -903,12 +947,11 @@ export function initConfigurator({
           ? `Practice Mode active (${profile.name}) · simulated ${state.recognizedCount} command entries.`
           : `Connected to ${transport.label} (${profile.name}) · read ${state.recognizedCount} command entries.${warnSuffix}`);
 
-        const hasUserPreset = !fromLaunchpad && (
+        const hasUserPreset =
           draftDirty ||
           draftOrigin === "saved" ||
           draftOrigin === "imported" ||
-          draftOrigin === "starter"
-        );
+          draftOrigin === "starter";
         const candidateDraft = draft.device === state.deviceModel
           ? draft
           : filterPresetForDevice(draft, state.deviceModel, state.releaseEntry?.schema || null);
@@ -1105,13 +1148,19 @@ export function initConfigurator({
 
   $("btn-write-device").addEventListener("click", async () => {
     if (!transport?.connected || !deviceConfig || busy) return;
-    const { commands } = computeDiff({ ...draft, device: activeDeviceId() }, deviceConfig, activeReleaseSchema());
+    const targetPreset = { ...draft, device: activeDeviceId() };
+    const validated = validatePreset(targetPreset, deviceConfig, activeReleaseSchema());
+    if (!validated.ok) {
+      setConnStatus("", `Cannot write: ${validated.errors.join(" ")}`);
+      return;
+    }
+    const { commands } = computeDiff(validated.preset, deviceConfig, activeReleaseSchema());
     if (commands.length === 0) return;
     busy = true;
     $("btn-write-device").disabled = true;
     try {
       const save = $("chk-auto-save-write").checked;
-      const { readback } = await transport.applyCommands(commands, {
+      const { readback, deviceWarnings = [] } = await transport.applyCommands(commands, {
         save,
         releaseRegistry,
         onProgress: ({ index, total, command }) => {
@@ -1123,8 +1172,17 @@ export function initConfigurator({
       rawShowText = readback.rawShow;
       rawDumpText = readback.rawDump;
       parseWarnings = readback.warnings;
-      $("diff-review-panel").hidden = true;
-      setConnStatus(`Applied ${commands.length} command${commands.length === 1 ? "" : "s"}${save ? " and saved to flash" : ""}. Verified via /dump read-back.`);
+      const remaining = computeDiff(validated.preset, deviceConfig, activeReleaseSchema());
+      if (remaining.changes.length === 0 && deviceWarnings.length === 0) {
+        $("diff-review-panel").hidden = true;
+        setConnStatus(`Applied ${commands.length} command${commands.length === 1 ? "" : "s"}${save ? " and saved to flash" : ""}. Verified via /dump read-back.`);
+      } else {
+        const warnText = deviceWarnings.length ? ` Device warnings: ${deviceWarnings.join(" · ")}.` : "";
+        const diffText = remaining.changes.length
+          ? ` ${remaining.changes.length} setting${remaining.changes.length === 1 ? "" : "s"} still differ on read-back (may have been clamped or ignored by firmware).`
+          : "";
+        setConnStatus(`Sent ${commands.length} command${commands.length === 1 ? "" : "s"}${save ? " and saved" : ""}.`, `${diffText}${warnText}`.trim());
+      }
       render();
     } catch (err) {
       setConnStatus("", `Write stopped: ${err.message}`);
@@ -1329,16 +1387,20 @@ export function initConfigurator({
   });
 
   // Export / Import /dump modals
-  function updateExportDumpPreview() {
-    const includeSave = $("chk-export-dump-save").checked;
-    const includeHeader = $("chk-export-dump-header").checked;
-    const script = serializeDumpScript(draft, {
-      includeSave,
-      includeHeader,
+  function getExportDumpScript() {
+    return serializeDumpScript(draft, {
+      includeSave: $("chk-export-dump-save").checked,
+      includeHeader: $("chk-export-dump-header").checked,
       deviceId: activeDeviceId(),
       releaseSchema: activeReleaseSchema(),
     });
-    $("pre-export-dump").textContent = script || "# (No items included in draft yet)";
+  }
+  function updateExportDumpPreview() {
+    const script = getExportDumpScript();
+    const isEmpty = !script.trim();
+    $("pre-export-dump").textContent = isEmpty ? "# (No items included in draft yet)" : script;
+    $("btn-export-dump-copy").disabled = isEmpty;
+    $("btn-export-dump-download").disabled = isEmpty;
   }
   $("btn-preset-export-dump").addEventListener("click", () => {
     updateExportDumpPreview();
@@ -1348,8 +1410,10 @@ export function initConfigurator({
   $("chk-export-dump-header").addEventListener("change", updateExportDumpPreview);
   $("btn-export-dump-close").addEventListener("click", () => $("dialog-export-dump").close());
   $("btn-export-dump-copy").addEventListener("click", async () => {
+    const script = getExportDumpScript();
+    if (!script.trim()) return;
     try {
-      await navigator.clipboard.writeText($("pre-export-dump").textContent);
+      await navigator.clipboard.writeText(script);
       setPresetStatus("Copied /dump commands to clipboard.");
       $("dialog-export-dump").close();
     } catch {
@@ -1357,16 +1421,9 @@ export function initConfigurator({
     }
   });
   $("btn-export-dump-download").addEventListener("click", () => {
-    const includeHeader = $("chk-export-dump-header").checked;
-    const content = includeHeader
-      ? $("pre-export-dump").textContent
-      : serializeDumpScript(draft, {
-          includeSave: $("chk-export-dump-save").checked,
-          includeHeader: true,
-          deviceId: activeDeviceId(),
-          releaseSchema: activeReleaseSchema(),
-        });
-    downloadText(`${slugify(draft.name)}.halikey.txt`, content + "\n");
+    const script = getExportDumpScript();
+    if (!script.trim()) return;
+    downloadText(`${slugify(draft.name)}.halikey.txt`, script + "\n");
     $("dialog-export-dump").close();
   });
 
@@ -1546,6 +1603,9 @@ export function initConfigurator({
   async function setDeviceContext(deviceModel, releaseEntry) {
     saveCurrentDraftSlot();
     if (deviceModel === "serial") {
+      if (transport?.kind === "virtual" && transport.connected) {
+        try { await transport.disconnect(); } catch {}
+      }
       render();
       return;
     }

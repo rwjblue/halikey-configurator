@@ -39,12 +39,16 @@ export interface FlasherModalDeps {
 
 export function initFlasherModal(deps: FlasherModalDeps) {
   let flasherUf2: any = null;
+  let flasherUf2SourceUrl: string | null = null;
   let isFlashing = false;
   let awaitingReboot = false;
   let sawDisconnect = false;
   let reconnecting = false;
+  let verifiedOnReconnect = false;
   let priorFirmware: string | null = null;
+  let priorDeviceId: string | null = null;
   let priorWasLegacy = false;
+  let targetVersion: string | null = null;
   let serialConnectHandler: ((ev: any) => void) | null = null;
   let serialDisconnectHandler: ((ev: any) => void) | null = null;
   let pollTimer: any = null;
@@ -163,6 +167,17 @@ export function initFlasherModal(deps: FlasherModalDeps) {
       : (show.firmware || "unified firmware");
     const deviceLabel = res.deviceName || "HaliKey";
     const stillLegacy = Boolean(show.legacyFirmware && priorWasLegacy);
+    const idMismatch = Boolean(priorDeviceId && show.deviceId && show.deviceId !== priorDeviceId);
+
+    if (idMismatch) {
+      logFlasher(`Reconnected to a different unit (${show.deviceId}, expected ${priorDeviceId}).`);
+      setStatusBanner(
+        "warn",
+        `Connected to a different HaliKey (${show.deviceId})`,
+        `Expected unit ${priorDeviceId}. Confirm the right HaliKey finished flashing, or reconnect to ${priorDeviceId}.`,
+      );
+      return;
+    }
 
     if (stillLegacy) {
       logFlasher(`Reconnected to ${deviceLabel}, still running Original HaliKey MIDI firmware.`);
@@ -174,19 +189,40 @@ export function initFlasherModal(deps: FlasherModalDeps) {
       return;
     }
 
+    const expectedNotMatched = Boolean(
+      targetVersion &&
+      show.firmware &&
+      priorFirmware &&
+      priorFirmware !== targetVersion &&
+      show.firmware === priorFirmware,
+    );
+    if (expectedNotMatched) {
+      logFlasher(`Reconnected to ${deviceLabel}, still running ${show.firmware} (target was ${targetVersion}).`);
+      setStatusBanner(
+        "warn",
+        `Reconnected to ${deviceLabel} — still on ${show.firmware}`,
+        `Expected ${targetVersion}. It looks like the board restarted without flashing the new .uf2 yet.`,
+      );
+      return;
+    }
+
+    verifiedOnReconnect = true;
     $("flasher-step-1").classList.add("is-done");
     $("flasher-step-2").classList.add("is-done");
     setUf2Badge(`${deviceLabel} · ${fwLabel} ✓`, "badge badge-accent");
-    logFlasher(`Connected to ${deviceLabel} running ${fwLabel} — firmware update verified!`);
+    logFlasher(`Connected to ${deviceLabel} running ${fwLabel} — firmware verified!`);
+    const sameVersion = Boolean(priorFirmware && show.firmware && priorFirmware === show.firmware);
     const upgradedNote = priorFirmware && show.firmware && priorFirmware !== show.firmware
       ? `Upgraded from ${priorFirmware} to ${show.firmware}. `
       : "";
     setStatusBanner(
       "success",
-      `Firmware updated! ${deviceLabel} is online (${fwLabel})`,
+      sameVersion
+        ? `Reconnected! ${deviceLabel} is online (${fwLabel})`
+        : `Firmware updated! ${deviceLabel} is online (${fwLabel})`,
       `${upgradedNote}Your settings have been loaded into the configurator.`,
     );
-    deps.setConnStatus(`Firmware updated! Connected to ${res.label || deviceLabel} (${fwLabel}).`);
+    deps.setConnStatus(`Connected to ${res.label || deviceLabel} (${fwLabel}).`);
   }
 
   function scheduleAutoReconnect(port: any) {
@@ -272,7 +308,7 @@ export function initFlasherModal(deps: FlasherModalDeps) {
   }
 
   function getCurrentUf2Url(): string {
-    return deps.getActiveReleaseEntry()?.schema?.artifacts?.uf2 || DEFAULT_UF2_URL;
+    return deps.releaseRegistry?.getDefaultUf2Url?.() || DEFAULT_UF2_URL;
   }
 
   function getFilenameFromUrl(url: string): string {
@@ -330,13 +366,20 @@ export function initFlasherModal(deps: FlasherModalDeps) {
     setUf2Badge("Fetching…", "badge");
     updateFlasherButtons();
     try {
-      const expectedSha256 = uf2Url === DEFAULT_UF2_URL
-        ? (deps.releaseRegistry?.getCurrentManifest?.()?.sha256 || null)
-        : null;
-      flasherUf2 = await fetchUf2Binary(uf2Url, { onLog: logFlasher, expectedSha256 });
+      const expectedSha256 = deps.releaseRegistry?.getCurrentManifest?.()?.sha256 || null;
+      const manifestUrl = deps.releaseRegistry?.flasherBaseUrl
+        ? `${deps.releaseRegistry.flasherBaseUrl}/current.json`
+        : undefined;
+      flasherUf2 = await fetchUf2Binary(uf2Url, {
+        onLog: logFlasher,
+        expectedSha256,
+        ...(manifestUrl ? { currentManifestUrl: manifestUrl } : {}),
+      });
+      flasherUf2SourceUrl = uf2Url;
       setUf2Badge(formatUf2Badge(flasherUf2), "badge badge-accent");
     } catch (err: any) {
       flasherUf2 = null;
+      flasherUf2SourceUrl = null;
       setUf2Badge("Fetch failed", "badge");
       $("flasher-error").textContent = err?.message || "Could not verify latest UF2 automatically. You can still use the direct download link or load a local .uf2 file.";
     }
@@ -349,7 +392,9 @@ export function initFlasherModal(deps: FlasherModalDeps) {
     stopRebootWatcher();
     isFlashing = false;
     reconnecting = false;
+    verifiedOnReconnect = false;
     priorFirmware = currentShow?.firmware || null;
+    priorDeviceId = currentShow?.deviceId || null;
     priorWasLegacy = Boolean(currentShow?.legacyFirmware);
     $("flasher-log").textContent = "";
     $("flasher-error").textContent = "";
@@ -358,15 +403,36 @@ export function initFlasherModal(deps: FlasherModalDeps) {
     $("flasher-bootsel-badge").textContent = transport?.kind === "webserial" ? `Connected (${transport.label})` : "Pick port";
     $("flasher-bootsel-badge").className = "badge";
     setStatusBanner("hidden");
-    const latest = deps.releaseRegistry?.getLatestVersion?.() || "2026-12-21.0";
-    $("flasher-subtitle").innerHTML = `Latest unified firmware: <code>${latest}</code> — one <code>.uf2</code> works on HaliKey MIDI, MIDI+, and Pro.`;
 
-    syncDirectLinks(getCurrentUf2Url());
+    const latest = deps.releaseRegistry?.getLatestVersion?.() || "2026-12-21.0";
+    targetVersion = latest;
+    const subtitleEl = $("flasher-subtitle");
+    subtitleEl.textContent = "";
+    const verCode = document.createElement("code");
+    verCode.textContent = String(latest);
+    const uf2Code = document.createElement("code");
+    uf2Code.textContent = ".uf2";
+    subtitleEl.append(
+      document.createTextNode("Latest unified firmware: "),
+      verCode,
+      document.createTextNode(" — one "),
+      uf2Code,
+      document.createTextNode(" works on HaliKey MIDI, MIDI+, and Pro."),
+    );
+
+    const targetUrl = getCurrentUf2Url();
+    syncDirectLinks(targetUrl);
 
     const supported = isFlasherSupported();
-    $("flasher-step-2-title").innerHTML = supported
-      ? "2. Pick Bootloader Drive &amp; Flash Firmware (<code>.uf2</code>)"
-      : "2. Download &amp; Copy Firmware (<code>.uf2</code>)";
+    const step2Title = $("flasher-step-2-title");
+    step2Title.textContent = "";
+    const step2Code = document.createElement("code");
+    step2Code.textContent = ".uf2";
+    step2Title.append(
+      document.createTextNode(supported ? "2. Pick Bootloader Drive & Flash Firmware (" : "2. Download & Copy Firmware ("),
+      step2Code,
+      document.createTextNode(")"),
+    );
     $("flasher-fs-unsupported").hidden = supported;
     $("flasher-fs-supported").hidden = !supported;
     if (!supported) {
@@ -374,7 +440,9 @@ export function initFlasherModal(deps: FlasherModalDeps) {
     }
 
     $("dialog-firmware-flasher").showModal();
-    if (!flasherUf2) {
+    if (!flasherUf2 || flasherUf2SourceUrl !== targetUrl) {
+      flasherUf2 = null;
+      flasherUf2SourceUrl = null;
       loadLatestUf2();
     } else {
       setUf2Badge(formatUf2Badge(flasherUf2), "badge badge-accent");
@@ -382,10 +450,15 @@ export function initFlasherModal(deps: FlasherModalDeps) {
     }
   }
 
+  $("dialog-firmware-flasher").addEventListener("cancel", (e: Event) => {
+    if (isFlashing) e.preventDefault();
+  });
   $("dialog-firmware-flasher").addEventListener("close", stopRebootWatcher);
   $("btn-intro-flasher").addEventListener("click", open);
   $("btn-open-flasher").addEventListener("click", open);
-  $("btn-flasher-close").addEventListener("click", () => $("dialog-firmware-flasher").close());
+  $("btn-flasher-close").addEventListener("click", () => {
+    if (!isFlashing) $("dialog-firmware-flasher").close();
+  });
   $("btn-flasher-done").addEventListener("click", () => $("dialog-firmware-flasher").close());
   $("btn-flasher-refetch").addEventListener("click", loadLatestUf2);
   $("btn-flasher-reconnect-now").addEventListener("click", async () => {
@@ -438,16 +511,27 @@ export function initFlasherModal(deps: FlasherModalDeps) {
           : "Bootloader drive";
       setUf2Badge(`Flashing ${label}…`, "badge");
       startRebootWatcher("write");
-      await writeUf2ToDrive({
+      const writeRes = await writeUf2ToDrive({
         dirHandle: picked.dirHandle,
         chip: picked.chip,
         arrayBuffer: flasherUf2.arrayBuffer,
         filename: flasherUf2.name,
         onLog: logFlasher,
       });
-      setUf2Badge(`Flashed ${label} ✓`, "badge badge-accent");
-      $("flasher-step-2").classList.add("is-done");
-      deps.setConnStatus("Firmware update written! Reconnecting once your HaliKey finishes rebooting…");
+      if (!verifiedOnReconnect) {
+        if (writeRes.confirmedReboot) {
+          setUf2Badge(`Written to ${label} ✓`, "badge badge-accent");
+          $("flasher-step-2").classList.add("is-done");
+          deps.setConnStatus("Firmware update written! Reconnecting once your HaliKey finishes rebooting…");
+        } else {
+          setUf2Badge(`Sent to ${label} (unconfirmed)`, "badge");
+          setStatusBanner(
+            "warn",
+            "UF2 transferred, but reboot was not detected yet",
+            "If RPI-RP2 / RP2350 unmounted and the LED flashed R→G→B, click Reconnect… below to verify the new firmware.",
+          );
+        }
+      }
     } catch (err: any) {
       if (err?.name === "AbortError") {
         logFlasher("Drive picker cancelled.");
@@ -485,6 +569,8 @@ export function initFlasherModal(deps: FlasherModalDeps) {
       const check = validateUf2ForChip(buf, null);
       if (!check.ok) throw new Error(check.error);
       flasherUf2 = { arrayBuffer: buf, name: file.name, families: check.families, sha256Verified: false };
+      flasherUf2SourceUrl = "__local__";
+      targetVersion = null;
       setUf2Badge(`${file.name} (${(buf.byteLength / 1024).toFixed(0)} KiB · local)`, "badge badge-accent");
       logFlasher(`Loaded local UF2: ${file.name} (${(buf.byteLength / 1024).toFixed(1)} KiB).`);
     } catch (err: any) {

@@ -132,10 +132,16 @@ export function computeDiff(preset, currentConfig, releaseSchema = null) {
   const hasWpm = Object.prototype.hasOwnProperty.call(pSettings, "wpm");
   const hasWordWpm = hasWordWpmDef && Object.prototype.hasOwnProperty.call(pSettings, "wordWpm");
   const targetCharWpm = hasWpm ? pSettings.wpm : cSettings.wpm;
-  const targetWordWpm = hasWordWpm ? pSettings.wordWpm : (cSettings.wordWpm ?? null);
+  const rawBaseWordWpm = hasWordWpmDef ? (cSettings.wordWpm ?? null) : null;
+  const baseWordWpm = rawBaseWordWpm !== null && rawBaseWordWpm !== cSettings.wpm ? rawBaseWordWpm : null;
+  const rawTargetWordWpm = hasWordWpm ? pSettings.wordWpm : baseWordWpm;
+  const targetWordWpm =
+    rawTargetWordWpm !== null && rawTargetWordWpm !== undefined && rawTargetWordWpm < targetCharWpm
+      ? rawTargetWordWpm
+      : null;
   const wpmChanged =
-    (hasWpm && pSettings.wpm !== cSettings.wpm) ||
-    (hasWordWpm && pSettings.wordWpm !== cSettings.wordWpm);
+    targetCharWpm !== cSettings.wpm ||
+    targetWordWpm !== baseWordWpm;
 
   const hasMin = Object.prototype.hasOwnProperty.call(pSettings, "wpmmin");
   const hasMax = Object.prototype.hasOwnProperty.call(pSettings, "wpmmax");
@@ -176,11 +182,11 @@ export function computeDiff(preset, currentConfig, releaseSchema = null) {
           ? `/wpm ${targetCharWpm} ${targetWordWpm}`
           : `/wpm ${targetCharWpm}`;
       const beforeText =
-        hasWordWpmDef && cSettings.wordWpm !== null && cSettings.wordWpm !== undefined && cSettings.wordWpm !== cSettings.wpm
-          ? `${cSettings.wpm} / ${cSettings.wordWpm} WPM (Farnsworth)`
+        baseWordWpm !== null
+          ? `${cSettings.wpm} / ${baseWordWpm} WPM (Farnsworth)`
           : `${cSettings.wpm} WPM`;
       const afterText =
-        hasWordWpmDef && targetWordWpm !== null && targetWordWpm !== undefined && targetWordWpm !== targetCharWpm
+        targetWordWpm !== null
           ? `${targetCharWpm} / ${targetWordWpm} WPM (Farnsworth)`
           : `${targetCharWpm} WPM`;
       changes.push({
@@ -328,16 +334,27 @@ export function serializeDumpScript(preset, { includeSave = false, includeHeader
 /**
  * Parse /dump output into a preset object plus inferred device model hints.
  */
-export function parseDumpText(text, { name = "Imported /dump", description = "Imported from HaliKey /dump output.", deviceId = null } = {}) {
+export function parseDumpText(
+  text,
+  { name = "Imported /dump", description = "Imported from HaliKey /dump output.", deviceId = null, releaseSchema = null } = {},
+) {
   const settings: Record<string, any> = {};
-  const mappings: Record<string, any> = {};
+  const explicitMappings: Record<string, any> = {};
   const messages: Record<string, any> = {};
   const warnings: string[] = [];
+  let sawMapDefaults = false;
   let parsedDeviceId = null;
   let headerName = null;
   let headerDescription = null;
   let headerDevice = null;
   let recognizedCount = 0;
+
+  const schemaDefsByKey = (() => {
+    const devForDefs = deviceId || "pro";
+    if (!releaseSchema) return null;
+    return Object.fromEntries(getDeviceSettingDefs(devForDefs, releaseSchema).map((d) => [d.key, d]));
+  })();
+  const defFor = (key: string) => schemaDefsByKey?.[key] || null;
 
   const lines = String(text ?? "").split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
@@ -374,21 +391,21 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
 
     switch (cmd) {
       case "/mode": {
-        const res = validateSettingValue("mode", (args[0] || "").toLowerCase());
+        const res = validateSettingValue("mode", (args[0] || "").toLowerCase(), defFor("mode"));
         if (res.ok) { settings.mode = res.value; recognizedCount++; }
         else warn(res.error);
         break;
       }
       case "/wpm": {
-        const c = Number(args[0]);
-        const resC = validateSettingValue("wpm", c);
+        const c = args.length >= 1 ? Number(args[0]) : NaN;
+        const resC = validateSettingValue("wpm", c, defFor("wpm"));
         if (!resC.ok) { warn(resC.error); break; }
         settings.wpm = resC.value;
         if (args.length >= 2) {
           const w = Number(args[1]);
-          const resW = validateSettingValue("wordWpm", w);
+          const resW = validateSettingValue("wordWpm", w, defFor("wordWpm"));
           if (!resW.ok) warn(resW.error);
-          else settings.wordWpm = resW.value === resC.value ? null : resW.value;
+          else settings.wordWpm = resW.value >= resC.value ? null : resW.value;
         } else {
           settings.wordWpm = null;
         }
@@ -404,7 +421,8 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
       case "/ledbrightness":
       case "/menutimeout": {
         const key = cmd.slice(1);
-        const res = validateSettingValue(key, Number(args[0]));
+        const rawNum = args.length >= 1 ? Number(args[0]) : NaN;
+        const res = validateSettingValue(key, rawNum, defFor(key));
         if (res.ok) { settings[key] = res.value; recognizedCount++; }
         else warn(res.error);
         break;
@@ -415,21 +433,22 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
           dah: Number(args[0]),
           charSpace: Number(args[1]),
           wordSpace: Number(args[2]),
-        });
+        }, defFor("weights"));
         if (res.ok) { settings.weights = res.value; recognizedCount++; }
         else warn(res.error);
         break;
       }
       case "/volmode": {
-        const res = validateSettingValue("volmode", (args[0] || "").toLowerCase());
+        const res = validateSettingValue("volmode", (args[0] || "").toLowerCase(), defFor("volmode"));
         if (res.ok) { settings.volmode = res.value; recognizedCount++; }
         else warn(res.error);
         break;
       }
       case "/debounce": {
-        const tok = (args[0] || "").toLowerCase();
+        if (args.length < 1) { warn("Expected 'auto' or ms value for /debounce."); break; }
+        const tok = args[0].toLowerCase();
         const val = tok === "auto" ? "auto" : Number(tok);
-        const res = validateSettingValue("debounce", val);
+        const res = validateSettingValue("debounce", val, defFor("debounce"));
         if (res.ok) { settings.debounce = res.value; recognizedCount++; }
         else warn(res.error);
         break;
@@ -453,8 +472,8 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
       }
       case "/map": {
         if (args.length === 1 && args[0].toLowerCase() === "defaults") {
-          const { all } = getDeviceMappingInputs(deviceId || "pro");
-          for (const inp of all) mappings[inp.id] = inp.defaultAction;
+          sawMapDefaults = true;
+          for (const k of Object.keys(explicitMappings)) delete explicitMappings[k];
           recognizedCount++;
           break;
         }
@@ -462,17 +481,18 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
         const rawInput = args[0].toLowerCase().replace(/^paddles-/, "paddle-");
         const act = args[1].toLowerCase();
         const res = validateMapping(rawInput, act);
-        if (res.ok) { mappings[rawInput] = res.value; recognizedCount++; }
+        if (res.ok) { explicitMappings[rawInput] = res.value; recognizedCount++; }
         else warn(res.error);
         break;
       }
       case "/msg": {
         const slot = args[0];
         if (!MESSAGE_SLOTS.includes(slot)) { warn(`Invalid /msg slot "${slot}".`); break; }
+        if (args.length < 2) { warn(`Expected message text or "" to clear /msg ${slot}.`); break; }
         const idx = rest.indexOf(slot);
         let body = rest.slice(idx + slot.length).trim();
         if (body === '""' || body === "''") body = "";
-        else if (body.length >= 2 && ((body.startsWith('"') && body.endsWith('"')) || (body.startsWith("'") && body.endsWith("'")))) {
+        else if (/^"[^"]*"$/.test(body) || /^'[^']*'$/.test(body)) {
           body = body.slice(1, -1);
         }
         messages[slot] = body;
@@ -502,14 +522,14 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
   if (!inferredDevice) {
     const hasProOnly =
       PRO_ONLY_SETTINGS.some((k) => Object.prototype.hasOwnProperty.call(settings, k)) ||
-      PRO_ONLY_INPUTS.some((k) => Object.prototype.hasOwnProperty.call(mappings, k));
+      PRO_ONLY_INPUTS.some((k) => Object.prototype.hasOwnProperty.call(explicitMappings, k));
     if (hasProOnly) {
       inferredDevice = "pro";
       inferredConfidence = "explicit";
     } else if (Object.prototype.hasOwnProperty.call(settings, "ptttip")) {
       inferredDevice = "midi";
       inferredConfidence = "explicit";
-    } else if (Object.prototype.hasOwnProperty.call(mappings, "paddle-sleeve")) {
+    } else if (Object.prototype.hasOwnProperty.call(explicitMappings, "paddle-sleeve")) {
       inferredDevice = "midi-plus";
       inferredConfidence = "explicit";
     } else {
@@ -517,6 +537,14 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
       inferredConfidence = "ambiguous";
     }
   }
+
+  // Only backfill `/map defaults` after device inference so MIDI/MIDI+ dumps never synthesize Pro inputs
+  const mappings: Record<string, any> = {};
+  if (sawMapDefaults && inferredDevice) {
+    const { all } = getDeviceMappingInputs(inferredDevice, releaseSchema);
+    for (const inp of all) mappings[inp.id] = inp.defaultAction;
+  }
+  Object.assign(mappings, explicitMappings);
 
   return {
     preset: {
@@ -567,10 +595,14 @@ export function parseShowText(text, { usbPid = null, dumpParsed = null } = {}) {
     info.firmware = fwMatch[1].trim();
   }
 
-  const hwMatch = raw.match(/(?:hardware|hw|board)\s*(?:version|rev)?\s*[:=]\s*([^\r\n]+)/i);
+  // Strip indented stored-message preview lines (`  1: ...` .. `  4: ...`) so user message text
+  // cannot spoof `Serial number:`, `Device ID:`, or `Inputs disabled:` matches.
+  const sanitized = raw.replace(/^[ \t]+[1-4]\s*:[^\r\n]*$/gm, "");
+
+  const hwMatch = sanitized.match(/(?:hardware|hw|board)\s*(?:version|rev)?\s*[:=]\s*([^\r\n]+)/i);
   if (hwMatch) info.hardware = hwMatch[1].trim();
 
-  const idMatch = raw.match(/(?:serial\s*number|device\s*id|id)\s*[:=]\s*([A-Za-z0-9]{4})\b/i);
+  const idMatch = sanitized.match(/(?:serial\s*number|device\s*id|id)\s*[:=]\s*([A-Za-z0-9]{4})\b/i);
   if (idMatch) info.deviceId = idMatch[1].toUpperCase();
 
   // Detect pre-rewrite original HaliKey MIDI firmware:
@@ -608,7 +640,7 @@ export function parseShowText(text, { usbPid = null, dumpParsed = null } = {}) {
     }
   }
 
-  const disabledMatch = raw.match(/inputs?\s+disabled\s*:\s*([^\r\n]+)/i);
+  const disabledMatch = sanitized.match(/inputs?\s+disabled\s*:\s*([^\r\n]+)/i);
   if (disabledMatch) {
     const val = disabledMatch[1].trim();
     if (val && !/^none$/i.test(val)) {

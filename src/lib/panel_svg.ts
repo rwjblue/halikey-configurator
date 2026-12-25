@@ -16,6 +16,16 @@ function el(doc, tag, attrs = {}, text: string | number = "") {
   return node;
 }
 
+function bindSelect(node, handler) {
+  node.addEventListener("click", handler);
+  node.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      handler();
+    }
+  });
+}
+
 function ledColorHex(color) {
   if (!color || color === "off") return "#1f2735";
   if (color === "blue") return "#38bdf8";
@@ -67,7 +77,7 @@ function buildProPanel(doc, container, { mode, onSelect, onButtonPress }) {
   const oledBottomLeft = el(doc, "text", { x: 193, y: 125, fill: "#7dd3fc", "font-size": 11, "font-family": "var(--font-mono)", "font-weight": 600 }, "Iambic B");
   const oledRight = el(doc, "text", { x: 342, y: 123, fill: "#e0f6ff", "font-size": 24, "font-family": "var(--font-mono)", "font-weight": 700, "text-anchor": "end" }, "20");
   oledGroup.append(oledTopLeft, oledBottomLeft, oledRight);
-  oledGroup.addEventListener("click", () => onSelect?.("keyer"));
+  bindSelect(oledGroup, () => onSelect?.("keyer"));
   topSvg.append(oledGroup);
 
   topSvg.append(el(doc, "path", { d: "M172 152 V146 H204 M322 146 H354 V152", fill: "none", stroke: "#cbd5e1", "stroke-width": 1.4 }));
@@ -91,10 +101,11 @@ function buildProPanel(doc, container, { mode, onSelect, onButtonPress }) {
       const release = () => { cap.setAttribute("fill", "#4fc3f7"); onButtonPress?.(inputId, false); };
       g.addEventListener("pointerup", release);
       g.addEventListener("pointerleave", release);
+      g.addEventListener("pointercancel", release);
       g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onButtonPress?.(inputId, true); } });
       g.addEventListener("keyup", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onButtonPress?.(inputId, false); } });
     } else {
-      g.addEventListener("click", () => onSelect?.(inputId));
+      bindSelect(g, () => onSelect?.(inputId));
     }
     topSvg.append(g);
   }
@@ -130,7 +141,7 @@ function buildProPanel(doc, container, { mode, onSelect, onButtonPress }) {
     g.append(el(doc, "circle", { cx: k.cx, cy: k.cy, r: 16, fill: "#232a36", stroke: "#697b96", "stroke-width": 1.2, "stroke-dasharray": "2 2" }));
     const ptr = el(doc, "line", { x1: k.cx, y1: k.cy, x2: k.cx, y2: k.cy - 13, stroke: "#4fc3f7", "stroke-width": 2.6, "stroke-linecap": "round" });
     g.append(ptr);
-    g.addEventListener("click", () => onSelect?.(k.id));
+    bindSelect(g, () => onSelect?.(k.id));
     knobPointers[k.id] = { cx: k.cx, cy: k.cy, line: ptr };
     frontSvg.append(g);
   }
@@ -153,7 +164,7 @@ function buildProPanel(doc, container, { mode, onSelect, onButtonPress }) {
   padJack.append(el(doc, "text", { x: 235, y: 51, fill: "#f1f5f9", "font-size": 11.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Paddles"));
   padJack.append(el(doc, "circle", { cx: 235, cy: 74, r: 12.5, fill: "#0c1017", stroke: "#64748b", "stroke-width": 2 }));
   padJack.append(el(doc, "circle", { cx: 235, cy: 74, r: 6.5, fill: "#02050a" }));
-  padJack.addEventListener("click", () => onSelect?.("paddle-tip"));
+  bindSelect(padJack, () => onSelect?.("paddle-tip"));
   frontSvg.append(padJack);
   frontBox.append(frontSvg);
 
@@ -175,7 +186,7 @@ function buildProPanel(doc, container, { mode, onSelect, onButtonPress }) {
   ctiaG.append(el(doc, "text", { x: 52, y: 52, fill: "#cbd5e1", "font-size": 9.5, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "Headset"));
   ctiaG.append(el(doc, "circle", { cx: 52, cy: 76, r: 12, fill: "#0c1017", stroke: "#64748b", "stroke-width": 2 }));
   ctiaG.append(el(doc, "circle", { cx: 52, cy: 76, r: 6, fill: "#02050a" }));
-  ctiaG.addEventListener("click", () => onSelect?.("audio"));
+  bindSelect(ctiaG, () => onSelect?.("audio"));
   backSvg.append(ctiaG);
 
   const ohisG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "OHIS RJ45 headset port" });
@@ -185,21 +196,21 @@ function buildProPanel(doc, container, { mode, onSelect, onButtonPress }) {
   const ohisGreenLed = el(doc, "rect", { x: 143, y: 27, width: 14, height: 6, rx: 1, fill: "#22c55e" });
   ohisG.append(ohisYellowLed, ohisGreenLed);
   ohisG.append(el(doc, "text", { x: 128, y: 97, fill: "#f1f5f9", "font-size": 11.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "OHIS"));
-  ohisG.addEventListener("click", () => onSelect?.("ohis-ptt"));
+  bindSelect(ohisG, () => onSelect?.("ohis-ptt"));
   backSvg.append(ohisG);
 
   const usbG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "Computer USB-C port" });
   usbG.append(el(doc, "text", { x: 222, y: 54, fill: "#f1f5f9", "font-size": 11, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Computer"));
   usbG.append(el(doc, "rect", { x: 204, y: 67, width: 36, height: 14, rx: 7, fill: "#0b0f18", stroke: "#94a3b8", "stroke-width": 1.8 }));
   usbG.append(el(doc, "rect", { x: 211, y: 72.5, width: 22, height: 3, rx: 1.5, fill: "#64748b" }));
-  usbG.addEventListener("click", () => onSelect?.("connection"));
+  bindSelect(usbG, () => onSelect?.("connection"));
   backSvg.append(usbG);
 
   const pttJack = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "PTT 3.5mm TRRS socket" });
   pttJack.append(el(doc, "text", { x: 290, y: 54, fill: "#f1f5f9", "font-size": 11.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "PTT"));
   pttJack.append(el(doc, "circle", { cx: 290, cy: 74, r: 12.5, fill: "#0c1017", stroke: "#64748b", "stroke-width": 2 }));
   pttJack.append(el(doc, "circle", { cx: 290, cy: 74, r: 6.5, fill: "#02050a" }));
-  pttJack.addEventListener("click", () => onSelect?.("ptt-tip"));
+  bindSelect(pttJack, () => onSelect?.("ptt-tip"));
   backSvg.append(pttJack);
   backBox.append(backSvg);
 
@@ -269,7 +280,7 @@ function buildMidiDonglePanel(doc, container, { deviceModel, onSelect }) {
   usbG.append(el(doc, "rect", { x: 46, y: 86, width: 28, height: 14, rx: 7, fill: "#060910", stroke: "#94a3b8", "stroke-width": 1.5 }));
   usbG.append(el(doc, "text", { x: 60, y: 129, fill: "#cbd5e1", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "USB-C (left)"));
   usbG.append(el(doc, "text", { x: 60, y: 143, fill: "#7d93b3", "font-size": 9, "font-family": "var(--font-sans)", "text-anchor": "middle" }, "MIDI + Serial"));
-  usbG.addEventListener("click", () => onSelect?.("connection"));
+  bindSelect(usbG, () => onSelect?.("connection"));
   svg.append(usbG);
 
   // Authentic 3/4 oblique all-black 2-piece 3D-printed clamshell block
@@ -285,7 +296,7 @@ function buildMidiDonglePanel(doc, container, { deviceModel, onSelect }) {
   jackG.append(el(doc, "line", { x1: 410, y1: 86, x2: 444, y2: 86, stroke: "#64748b", "stroke-width": 1.6, "stroke-dasharray": "3 3" }));
   jackG.append(el(doc, "text", { x: 496, y: 82, fill: "#e2e8f0", "font-size": 11, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, isPlus ? "3.5mm TRRS" : "3.5mm TRS"));
   jackG.append(el(doc, "text", { x: 496, y: 97, fill: "#7d93b3", "font-size": 9.5, "font-family": "var(--font-sans)", "text-anchor": "middle" }, isPlus ? "Tip · Ring · Sleeve" : "Tip · Ring · Gnd"));
-  jackG.addEventListener("click", () => onSelect?.("paddle-tip"));
+  bindSelect(jackG, () => onSelect?.("paddle-tip"));
   svg.append(jackG);
 
   // Front matte-black textured face
@@ -303,7 +314,7 @@ function buildMidiDonglePanel(doc, container, { deviceModel, onSelect }) {
   const ledDot = el(doc, "circle", { cx: 360, cy: 64, r: 5, fill: "#1f2735" });
   ledG.append(ledHalo, ledRing, ledDot);
   ledG.append(el(doc, "text", { x: 360, y: 82, fill: "#94a3b8", "font-size": 8, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "LED"));
-  ledG.addEventListener("click", () => onSelect?.("device"));
+  bindSelect(ledG, () => onSelect?.("device"));
   svg.append(ledG);
 
   // LED color legend along bottom
@@ -351,7 +362,7 @@ function buildSerialDonglePanel(doc, container, { onSelect }) {
   usbG.append(el(doc, "rect", { x: 46, y: 86, width: 28, height: 14, rx: 7, fill: "#060910", stroke: "#94a3b8", "stroke-width": 1.5 }));
   usbG.append(el(doc, "text", { x: 60, y: 129, fill: "#cbd5e1", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "USB-C (left)"));
   usbG.append(el(doc, "text", { x: 60, y: 143, fill: "#7d93b3", "font-size": 9, "font-family": "var(--font-sans)", "text-anchor": "middle" }, "FTDI COM Port"));
-  usbG.addEventListener("click", () => onSelect?.("serial-software"));
+  bindSelect(usbG, () => onSelect?.("serial-software"));
   svg.append(usbG);
 
   // Authentic 3/4 oblique half-black (front) / half-sky-blue (back) clamshell block
@@ -368,7 +379,7 @@ function buildSerialDonglePanel(doc, container, { onSelect }) {
   jackG.append(el(doc, "line", { x1: 410, y1: 86, x2: 444, y2: 86, stroke: "#64748b", "stroke-width": 1.6, "stroke-dasharray": "3 3" }));
   jackG.append(el(doc, "text", { x: 496, y: 82, fill: "#e2e8f0", "font-size": 11, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "3.5mm TRS"));
   jackG.append(el(doc, "text", { x: 496, y: 97, fill: "#7d93b3", "font-size": 9.5, "font-family": "var(--font-sans)", "text-anchor": "middle" }, "Tip: CTS · Ring: DSR/DCD"));
-  jackG.addEventListener("click", () => onSelect?.("serial-wiring"));
+  bindSelect(jackG, () => onSelect?.("serial-wiring"));
   svg.append(jackG);
 
   // Front matte-black face

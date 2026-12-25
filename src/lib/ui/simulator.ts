@@ -32,7 +32,10 @@ export function initSimulator({
   let serialEventSeq = 0;
   let mountedDeviceModel = null;
   let panel = null;
-  const latchedInputs = new Set();
+  let rafId: number | null = null;
+  const latchedInputs = new Set<string>();
+  const heldKeyInputs = new Set<string>();
+  const externalMidiState = { dit: false, dah: false, straight: false, ptt: false };
   const serialLines = { tip: false, ring: false };
   const serialLog = [];
 
@@ -343,6 +346,7 @@ export function initSimulator({
     const up = () => virtualDevice.setInput(id, false, performance.now());
     btn.addEventListener("pointerup", up);
     btn.addEventListener("pointerleave", up);
+    btn.addEventListener("pointercancel", up);
   }
 
   // MIDI / MIDI+ quick /sendmsg 1–4 buttons
@@ -380,9 +384,10 @@ export function initSimulator({
     };
     pad.addEventListener("pointerup", release);
     pad.addEventListener("pointerleave", release);
+    pad.addEventListener("pointercancel", release);
   }
 
-  // Keyboard shortcuts (only when Simulator view is visible and focus not in text field)
+  // Keyboard shortcuts (only when Simulator view is visible and focus not on an interactive control)
   $("chk-sim-ctrl-paddles").addEventListener("change", (e) => {
     ctrlPaddles = e.target.checked;
   });
@@ -391,10 +396,44 @@ export function initSimulator({
     return !$("view-simulator").hidden;
   }
 
-  function isTypingTarget(target) {
-    if (!target) return false;
+  function isInteractiveTarget(target) {
+    if (!target || typeof target !== "object") return false;
     const tag = target.tagName;
-    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+    if (
+      tag === "INPUT" ||
+      tag === "TEXTAREA" ||
+      tag === "SELECT" ||
+      tag === "BUTTON" ||
+      tag === "A" ||
+      tag === "SUMMARY" ||
+      target.isContentEditable
+    ) {
+      return true;
+    }
+    const role = target.getAttribute?.("role");
+    return role === "button" || role === "link";
+  }
+
+  function releaseAllActiveInputs() {
+    for (const inp of [...heldKeyInputs]) {
+      setSimInput(inp, false);
+    }
+    heldKeyInputs.clear();
+    for (const inp of [...latchedInputs]) {
+      setSimInput(inp, false);
+    }
+    latchedInputs.clear();
+    externalMidiState.dit = false;
+    externalMidiState.dah = false;
+    externalMidiState.straight = false;
+    externalMidiState.ptt = false;
+    if (serialLines.tip) setSimInput("paddle-tip", false);
+    if (serialLines.ring) setSimInput("paddle-ring", false);
+    const now = performance.now();
+    for (const [id, pressed] of Object.entries(virtualDevice.pressedInputs || {})) {
+      if (pressed) virtualDevice.setInput(id, false, now);
+    }
+    audioEngine.setKeyDown(false);
   }
 
   function mapKeyEventToInput(e) {
@@ -415,19 +454,25 @@ export function initSimulator({
   }
 
   window.addEventListener("keydown", (e) => {
-    if (!isSimActive() || isTypingTarget(e.target) || e.repeat) return;
+    if (!isSimActive() || isInteractiveTarget(e.target) || e.repeat) return;
     const inp = mapKeyEventToInput(e);
     if (!inp) return;
     e.preventDefault();
+    heldKeyInputs.add(inp);
     setSimInput(inp, true);
   });
 
   window.addEventListener("keyup", (e) => {
-    if (!isSimActive()) return;
     const inp = mapKeyEventToInput(e);
-    if (!inp) return;
+    if (!inp || !heldKeyInputs.has(inp)) return;
     e.preventDefault();
+    heldKeyInputs.delete(inp);
     setSimInput(inp, false);
+  });
+
+  window.addEventListener("blur", releaseAllActiveInputs);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) releaseAllActiveInputs();
   });
 
   // Direct pointer interaction on the SVG dual-lever paddle fingerpieces
@@ -466,15 +511,11 @@ export function initSimulator({
         const pressed = cmd === 0x90 && velocity > 0;
         const released = cmd === 0x80 || (cmd === 0x90 && velocity === 0);
         if (!pressed && !released) return;
-        const profile = getDeviceProfile(currentSimDeviceId());
-        if (note === 20) setSimInput("paddle-tip", pressed);
-        else if (note === 21) setSimInput("paddle-ring", pressed);
-        else if (note === 30) {
-          if (profile.digitalInputs.includes("ptt-ring")) setSimInput("ptt-ring", pressed);
-          else setSimInput("paddle-tip", pressed);
-        } else if (note === 31 && profile.digitalInputs.includes("ptt-tip")) {
-          setSimInput("ptt-tip", pressed);
-        }
+        // Reflect physical MoMIDI output directly without spoofing unrelated physical jack inputs.
+        if (note === 20) externalMidiState.dit = pressed;
+        else if (note === 21) externalMidiState.dah = pressed;
+        else if (note === 30) externalMidiState.straight = pressed;
+        else if (note === 31) externalMidiState.ptt = pressed;
       };
     }
     const btn = $("btn-sim-midi");
@@ -514,7 +555,13 @@ export function initSimulator({
     }
     try {
       midiAccess = await navigator.requestMIDIAccess();
-      midiAccess.onstatechange = () => bindMidiInputs();
+      midiAccess.onstatechange = () => {
+        externalMidiState.dit = false;
+        externalMidiState.dah = false;
+        externalMidiState.straight = false;
+        externalMidiState.ptt = false;
+        bindMidiInputs();
+      };
       bindMidiInputs();
     } catch (err) {
       const msg = `MIDI error: ${err.message}`;
@@ -648,10 +695,29 @@ export function initSimulator({
   syncDeviceLayout();
   appendSimCli(`# Virtual ${getDeviceProfile(virtualDevice.deviceModel).name}-${virtualDevice.deviceId} booted (${virtualDevice.firmwareVersion}). Type /help or /show.`);
 
-  // --- Real-Time Animation Loop ---
+  // --- Real-Time Animation Loop (runs only while Simulator view is active) ---
+  function startLoop() {
+    if (rafId !== null || !isSimActive()) return;
+    if (audioOn && $("chk-sim-rx")?.checked && getDeviceProfile(currentSimDeviceId()).hasAudio) {
+      audioEngine.setRxEnabled(true);
+    }
+    rafId = requestAnimationFrame(renderFrame);
+  }
+
+  function stopLoop() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    releaseAllActiveInputs();
+    audioEngine.setRxEnabled(false);
+  }
+
   function renderFrame() {
+    rafId = null;
+    if (!isSimActive()) return;
     if (!hasSelectedDevice?.()) {
-      requestAnimationFrame(renderFrame);
+      rafId = requestAnimationFrame(renderFrame);
       return;
     }
     const now = performance.now();
@@ -683,7 +749,7 @@ export function initSimulator({
         keyActive: serialLines.tip || serialLines.ring,
         pttActive: serialLines.tip,
       });
-      requestAnimationFrame(renderFrame);
+      rafId = requestAnimationFrame(renderFrame);
       return;
     }
 
@@ -694,6 +760,7 @@ export function initSimulator({
     const oled = virtualDevice.getOledState();
     const leds = virtualDevice.getLedState();
     const mix = virtualDevice.getAudioMixGains();
+    const extKeyActive = externalMidiState.dit || externalMidiState.dah || externalMidiState.straight;
 
     // Update audio engine (hardware sidetone on Pro; simulated software CW tone on MIDI/MIDI+)
     if (profile.hasAudio) {
@@ -703,7 +770,7 @@ export function initSimulator({
         rxGain: mix.rxGain,
         sidetoneGain: mix.sidetoneGain,
       });
-      audioEngine.setKeyDown(virtualDevice.sidetoneActive);
+      audioEngine.setKeyDown(Boolean(virtualDevice.sidetoneActive || extKeyActive));
     } else {
       audioEngine.updateParams({
         freq: 650,
@@ -714,7 +781,8 @@ export function initSimulator({
       audioEngine.setKeyDown(Boolean(
         virtualDevice.midiState.straight ||
         virtualDevice.midiState.dit ||
-        virtualDevice.midiState.dah
+        virtualDevice.midiState.dah ||
+        extKeyActive
       ));
     }
 
@@ -770,13 +838,14 @@ export function initSimulator({
 
     // Sync MIDI state pills & animated paddle visualizer
     for (const pill of document.querySelectorAll<HTMLElement>("#sim-midi-pills .midi-pill")) {
-      pill.classList.toggle("is-on", Boolean(virtualDevice.midiState[pill.dataset.role]));
+      const role = pill.dataset.role;
+      pill.classList.toggle("is-on", Boolean(virtualDevice.midiState[role] || externalMidiState[role]));
     }
     updatePaddleVisualizer({
-      leftActive: virtualDevice._effectiveInputActive("paddle-tip") || virtualDevice.midiState.dit,
-      rightActive: virtualDevice._effectiveInputActive("paddle-ring") || virtualDevice.midiState.dah,
-      keyActive: virtualDevice.midiState.straight || virtualDevice.midiState.dit || virtualDevice.midiState.dah || virtualDevice.sidetoneActive,
-      pttActive: virtualDevice.midiState.ptt,
+      leftActive: virtualDevice._effectiveInputActive("paddle-tip") || virtualDevice.midiState.dit || externalMidiState.dit,
+      rightActive: virtualDevice._effectiveInputActive("paddle-ring") || virtualDevice.midiState.dah || externalMidiState.dah,
+      keyActive: virtualDevice.midiState.straight || virtualDevice.midiState.dit || virtualDevice.midiState.dah || virtualDevice.sidetoneActive || extKeyActive,
+      pttActive: virtualDevice.midiState.ptt || externalMidiState.ptt,
     });
 
     // Sync MIDI log using monotonic event sequence (never freezes when ring buffer wraps!)
@@ -793,12 +862,18 @@ export function initSimulator({
       lastRenderedCliLen = virtualDevice.consoleLog.length;
     }
 
-    requestAnimationFrame(renderFrame);
+    rafId = requestAnimationFrame(renderFrame);
   }
 
-  requestAnimationFrame(renderFrame);
+  if (isSimActive()) {
+    startLoop();
+  }
 
   return {
     refreshDevice: syncDeviceLayout,
+    setActive(active: boolean) {
+      if (active) startLoop();
+      else stopLoop();
+    },
   };
 }

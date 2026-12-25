@@ -52,6 +52,11 @@ test("parseUf2Families and validateUf2ForChip validate universal RP2040+RP2350 U
 
   assert.equal(parseUf2Families(new ArrayBuffer(100)), null);
   assert.equal(validateUf2ForChip(new ArrayBuffer(512)).ok, false);
+
+  // A UF2 image with no family IDs must fail when a specific RP2040/RP2350 chip is required
+  const noFamily = concatBlocks(makeUf2Block(null));
+  assert.equal(validateUf2ForChip(noFamily, "rp2040").ok, false);
+  assert.equal(validateUf2ForChip(noFamily, "rp2350").ok, false);
 });
 
 test("parseInfoUf2Chip detects RP2040 and RP2350 from INFO_UF2.TXT", () => {

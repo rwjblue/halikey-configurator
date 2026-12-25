@@ -192,3 +192,34 @@ test("VirtualHaliKeyPro midiEventSeq stays monotonic after midiLog ring buffer w
   assert.equal(dev.midiLog[dev.midiLog.length - 1].seq, 320);
   assert.equal(dev.midiLog[0].seq, 71);
 });
+
+test("VirtualHaliKeyPro supports /status, /msg 111-char truncation, pttlead lead-in, and ptthang=0", () => {
+  const dev = new VirtualHaliKeyPro({ now: 1000, deviceModel: "pro", deviceId: "7K3Q" });
+  const statusOut = dev.execCommand("/status", 1010);
+  assert.match(statusOut, /^status_begin/);
+  assert.match(statusOut, /device=pro/);
+  assert.match(statusOut, /status_end$/);
+
+  const truncResp = dev.execCommand(`/msg 1 ${"X".repeat(130)}`, 1020);
+  assert.match(truncResp, /WARNING: message truncated to 111 characters/);
+  assert.equal(dev.config.messages["1"].length, 111);
+
+  // pttlead asserts PTT before keying starts without chopping the first dit
+  dev.execCommand("/pttkey on", 1100);
+  dev.execCommand("/pttlead 100", 1110);
+  dev.execCommand("/ptthang 0", 1120);
+  dev.execCommand("/msg 2 e", 1130);
+  dev.execCommand("/sendmsg 2", 1200);
+  dev.step(1250);
+  assert.equal(dev.midiState.ptt, true);
+  assert.equal(dev.midiState.straight, false);
+  dev.step(1310);
+  assert.equal(dev.midiState.ptt, true);
+  assert.equal(dev.midiState.straight, true);
+
+  // Farnsworth ratio survives speed knob excursion to 5 WPM and back up
+  dev.execCommand("/wpm 20 10", 2000);
+  dev.setKnob("speed-knob", 0, 2010);
+  dev.setKnob("speed-knob", 0.6, 2020);
+  assert.ok(dev.config.settings.wordWpm !== null && dev.config.settings.wordWpm < dev.config.settings.wpm);
+});

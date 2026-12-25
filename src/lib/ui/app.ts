@@ -42,7 +42,9 @@ if (isOfficial) {
   $("footer-brand").innerHTML = "<strong>Halibut Electronics</strong> · HaliKey Web Configurator &amp; Simulator (Pro · MIDI · Serial)";
 } else {
   const DISMISS_KEY = "halikey-unofficial-banner-dismissed";
-  if (localStorage.getItem(DISMISS_KEY) === "1") {
+  let bannerDismissed = false;
+  try { bannerDismissed = localStorage.getItem(DISMISS_KEY) === "1"; } catch {}
+  if (bannerDismissed) {
     $("unofficial-banner").hidden = true;
   }
   $("btn-dismiss-unofficial")?.addEventListener("click", () => {
@@ -129,10 +131,10 @@ function applyTheme(theme) {
   const root = document.documentElement;
   if (mode === "light" || mode === "dark") {
     root.setAttribute("data-theme", mode);
-    localStorage.setItem(THEME_KEY, mode);
+    try { localStorage.setItem(THEME_KEY, mode); } catch {}
   } else {
     root.removeAttribute("data-theme");
-    localStorage.removeItem(THEME_KEY);
+    try { localStorage.removeItem(THEME_KEY); } catch {}
   }
   for (const btn of themeButtons) {
     const active = btn.dataset.themeChoice === mode;
@@ -140,7 +142,9 @@ function applyTheme(theme) {
     btn.setAttribute("aria-pressed", String(active));
   }
 }
-applyTheme(localStorage.getItem(THEME_KEY) || "auto");
+let initialTheme = "auto";
+try { initialTheme = localStorage.getItem(THEME_KEY) || "auto"; } catch {}
+applyTheme(initialTheme);
 for (const btn of themeButtons) {
   btn.addEventListener("click", () => applyTheme(btn.dataset.themeChoice));
 }
@@ -166,10 +170,8 @@ function switchView(view, { updateUrl = true, push = false } = {}) {
   $("tab-simulator").classList.toggle("active", isSim);
   $("tab-simulator").setAttribute("aria-pressed", String(isSim));
 
-  // Simulator chooser gate: don't silently default to Pro if no model is chosen/connected yet
-  if (isSim) {
-    simulator?.refreshDevice?.();
-  }
+  // Simulator view lifecycle (pause rAF + release keys on exit; resume + sync on enter)
+  simulator?.setActive?.(isSim);
 
   // Sticky save bar only applies inside configurator workspace
   if (nextView !== "configurator") {
@@ -300,6 +302,12 @@ const configurator = initConfigurator({
     }
     if (releaseEntry) activeReleaseEntry = releaseEntry;
     if (typeof locked === "boolean") deviceLocked = locked;
+    if (activeDeviceModel !== "serial") {
+      const targetFw = activeReleaseEntry?.resolvedVersion || DEFAULT_FIRMWARE_VERSION;
+      if (virtualDevice.deviceModel !== activeDeviceModel || virtualDevice.firmwareVersion !== targetFw) {
+        virtualDevice.setDeviceModel(activeDeviceModel, { firmwareVersion: targetFw, now: performance.now() });
+      }
+    }
     renderDeviceBar();
     if (enterWorkspace && currentView === "launchpad") {
       switchView("configurator", { push: true });

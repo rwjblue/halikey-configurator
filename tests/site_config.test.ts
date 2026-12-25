@@ -46,4 +46,11 @@ test("resolveSiteConfig switches automatically when built under Halibut-Electron
     PUBLIC_IS_OFFICIAL: "false",
   });
   assert.equal(forcedUnofficial.isOfficial, false);
+
+  // GITHUB_REPOSITORY derives fallback siteUrl when PUBLIC_SITE_URL is omitted
+  const derivedSite = resolveSiteConfig({
+    GITHUB_REPOSITORY_OWNER: "Halibut-Electronics",
+    GITHUB_REPOSITORY: "Halibut-Electronics/HaliKey-Configurator",
+  });
+  assert.equal(derivedSite.siteUrl, "https://halibut-electronics.github.io/HaliKey-Configurator/");
 });

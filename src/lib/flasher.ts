@@ -74,8 +74,8 @@ export function validateUf2ForChip(arrayBuffer, chip = null) {
   if (!families) {
     return { ok: false, error: "File is not a valid UF2 firmware image (bad block size or magic bytes).", families: null };
   }
-  if (chip && UF2_FAMILIES[chip] && families.size > 0) {
-    const supported = UF2_FAMILIES[chip].some((id) => families.has(id));
+  if (chip && UF2_FAMILIES[chip]) {
+    const supported = families.size > 0 && UF2_FAMILIES[chip].some((id) => families.has(id));
     if (!supported) {
       return {
         ok: false,
@@ -103,24 +103,39 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function waitForSerialReconnect(timeoutMs, sinceMs) {
+function createSerialReconnectWatcher(timeoutMs, sinceMs) {
   if (typeof navigator === "undefined" || !navigator.serial) {
-    return Promise.resolve(false);
+    return { promise: Promise.resolve(false), cancel() {} };
   }
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (ok) => {
-      if (settled) return;
-      settled = true;
+  let settled = false;
+  let timer = null;
+  let onConnect = null;
+  let resolveFn = null;
+  const cleanup = () => {
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (onConnect) {
       try { navigator.serial.removeEventListener("connect", onConnect); } catch {}
-      resolve(ok);
-    };
-    const onConnect = () => {
-      if (Date.now() >= sinceMs) finish(true);
+      onConnect = null;
+    }
+  };
+  const finish = (ok) => {
+    if (settled) return;
+    settled = true;
+    cleanup();
+    resolveFn?.(ok);
+  };
+  const promise = new Promise((resolve) => {
+    resolveFn = resolve;
+    onConnect = (ev) => {
+      if (Date.now() < sinceMs) return;
+      const info = ev?.target?.getInfo ? ev.target.getInfo() : {};
+      if (info.usbVendorId && info.usbVendorId !== USB_VID) return;
+      finish(true);
     };
     navigator.serial.addEventListener("connect", onConnect);
-    setTimeout(() => finish(false), timeoutMs);
+    timer = setTimeout(() => finish(false), timeoutMs);
   });
+  return { promise, cancel: () => finish(false) };
 }
 
 /**
@@ -180,18 +195,16 @@ export async function pickBootloaderDrive({ onLog = null } = {}) {
   try {
     const infoHandle = await dirHandle.getFileHandle("INFO_UF2.TXT");
     const infoText = await (await infoHandle.getFile()).text();
-    verified = true;
     boardId = (infoText.match(/Board-ID:\s*(\S+)/i) || [])[1] || "";
     chip = parseInfoUf2Chip(infoText);
-    onLog?.(`Verified bootloader drive (${boardId || chip || "UF2"}).`);
-  } catch {
-    try {
-      await dirHandle.getFileHandle("INDEX.HTM");
-      verified = true;
-      onLog?.("Found INDEX.HTM bootloader marker on selected drive.");
-    } catch {
-      onLog?.("Warning: INFO_UF2.TXT not found — make sure you picked the root of RPI-RP2 or RP2350.");
+    verified = Boolean(chip);
+    if (verified) {
+      onLog?.(`Verified bootloader drive (${boardId || chip}).`);
+    } else {
+      onLog?.(`Found INFO_UF2.TXT (${boardId || "unknown board"}), but it is not an RP2040 / RP2350 bootloader drive.`);
     }
+  } catch {
+    onLog?.("Warning: INFO_UF2.TXT not found — make sure you picked the root of RPI-RP2 or RP2350.");
   }
   return { dirHandle, verified, chip, boardId };
 }
@@ -302,27 +315,30 @@ export async function writeUf2ToDrive({ dirHandle, chip = null, arrayBuffer, fil
   if (!check.ok) throw new Error(check.error);
 
   const writeStart = Date.now();
-  let startedWriting = false;
+  const reconnectWatcher = createSerialReconnectWatcher(15000, writeStart);
+  let writeCompleted = false;
   try {
     const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
     const writable = await fileHandle.createWritable();
     onLog?.(`Writing ${(arrayBuffer.byteLength / 1024).toFixed(1)} KiB to ${filename}…`);
-    startedWriting = true;
     await writable.write(arrayBuffer);
+    writeCompleted = true;
     await writable.close();
+    reconnectWatcher.cancel();
     onLog?.("UF2 written cleanly! Your HaliKey should reboot now.");
     return { ok: true, confirmedReboot: true };
   } catch (err) {
-    if (startedWriting) {
+    if (writeCompleted) {
       onLog?.(`Drive disconnected during finish (${err?.name || "Error"}: ${err?.message || err}) — usually means the board already flashed and rebooted! Waiting up to 15s for USB serial to reappear…`);
-      const back = await waitForSerialReconnect(15000, writeStart);
+      const back = await reconnectWatcher.promise;
       if (back) {
         onLog?.("HaliKey reconnected over USB serial — firmware update succeeded!");
         return { ok: true, confirmedReboot: true };
       }
-      onLog?.("UF2 was sent, though no USB reconnect event arrived within 15s. If the drive disappeared and the LED flashed R→G→B, the update succeeded!");
+      onLog?.("UF2 payload finished transferring, though no USB reconnect event arrived within 15s. Check if the drive unmounted and the LED flashed R→G→B, or reconnect manually.");
       return { ok: true, confirmedReboot: false };
     }
+    reconnectWatcher.cancel();
     const hint = String(err?.message || "").toLowerCase().includes("security")
       ? " On macOS, check System Settings → Privacy & Security → Files and Folders → allow Chrome/Edge access to Removable Volumes."
       : "";

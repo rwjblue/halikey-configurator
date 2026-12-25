@@ -165,7 +165,8 @@ export function resolveUrlParams(search = "") {
     ? "simulator"
     : (rawView === "configurator" || rawView === "config" ? "configurator" : null);
 
-  const rawRelease = (params.get("release") || "").trim() || null;
+  const rawReleaseTok = (params.get("release") || "").trim();
+  const rawRelease = rawReleaseTok && /^[a-z0-9._-]{1,40}$/i.test(rawReleaseTok) ? rawReleaseTok : null;
   const rawAction = (params.get("action") || "").trim().toLowerCase();
   const action = rawAction === "flash" || rawAction === "update" ? "flash" : null;
 
@@ -174,7 +175,13 @@ export function resolveUrlParams(search = "") {
   if (rawRel) {
     try {
       const parsed = new URL(rawRel);
-      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      const host = parsed.hostname.toLowerCase();
+      const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
+      const isTrustedHalibut =
+        host === "halibut-electronics.github.io" ||
+        host === "halibut.com" ||
+        host.endsWith(".halibut.com");
+      if ((isTrustedHalibut && parsed.protocol === "https:") || (isLoopback && (parsed.protocol === "http:" || parsed.protocol === "https:"))) {
         releaseBaseUrl = parsed.href.replace(/\/+$/, "");
       }
     } catch {
@@ -193,9 +200,6 @@ export function resolveUrlParams(search = "") {
 }
 
 export const SETTING_DEFS = Object.freeze([
-  // MIDI-only setting (original 2-input HaliKey MIDI, not MIDI+ or Pro)
-  { key: "ptttip", category: "keyer", label: "PTT on Tip", midiLabel: "PTT on Tip", menu: null, command: "/ptttip", type: "bool", default: true, help: "Original HaliKey MIDI only: Tip sends both Left Paddle (Note 20) and PTT (Note 31) so a parallel PTT switch works in Phone mode." },
-
   // Keyer & Timing
   { key: "mode", category: "keyer", label: "Keyer Mode", menu: "Keyer > Mode", command: "/mode", type: "enum", options: KEYER_MODES.map((m) => m.id), default: "b", help: "Hardware Iambic A/B, Straight Key, or Software Keyer (HaliKey MIDI compatibility)." },
   { key: "wpm", category: "keyer", label: "Character Speed", midiLabel: "Speed for Messages", menu: "Keyer > Speed", command: "/wpm", type: "int", min: 5, max: 60, unit: "WPM", default: 20, help: "Morse speed (5 to 60 WPM). On HaliKey Pro, turning the physical Speed knob overrides this; on HaliKey MIDI/MIDI+, sets stored message playback speed." },
@@ -217,6 +221,7 @@ export const SETTING_DEFS = Object.freeze([
   { key: "volmode", category: "audio", label: "USB Volume Knob Mode", menu: "Audio > USB knob", command: "/volmode", type: "enum", options: VOLUME_MODES.map((v) => v.id), default: "usb", help: "'usb' adjusts computer audio independently; 'all' makes USB knob master volume with Morse relative." },
 
   // PTT & Break-In
+  { key: "ptttip", category: "ptt", label: "PTT on Tip", midiLabel: "PTT on Tip", menu: null, command: "/ptttip", type: "bool", default: true, help: "Original HaliKey MIDI only: Tip sends both Left Paddle (Note 20) and PTT (Note 31) so a parallel PTT switch works in Phone mode." },
   { key: "pttkey", category: "ptt", label: "Automatic PTT with Key", midiLabel: "PTT with Messages", menu: "PTT > PTT with key", command: "/pttkey", type: "bool", default: false, help: "Assert PTT (MIDI Note 31) automatically when keying (Pro) or sending stored messages (MIDI/MIDI+)." },
   { key: "pttlead", category: "ptt", label: "PTT Lead Time", menu: "PTT > Lead", command: "/pttlead", type: "int", min: 0, max: 500, unit: "ms", default: 0, help: "Delay between asserting PTT and sending key-down (0 to 500 ms)." },
   { key: "ptthang", category: "ptt", label: "PTT Hang Time", menu: "PTT > Hang", command: "/ptthang", type: "int", min: 0, max: 5000, unit: "ms", default: 250, help: "How long PTT stays engaged after the last key-up (0 to 5000 ms)." },
@@ -248,9 +253,11 @@ export function getDeviceSettingDefs(deviceId = "pro", releaseSchema = null) {
     .map((d) => {
       const ov = overrides[d.key] || {};
       const label = (!profile.hasOled && d.midiLabel) ? d.midiLabel : d.label;
-      const defVal = Object.prototype.hasOwnProperty.call(defaultOverrides, d.key)
-        ? defaultOverrides[d.key]
-        : d.default;
+      const defVal = ov.default !== undefined
+        ? ov.default
+        : Object.prototype.hasOwnProperty.call(defaultOverrides, d.key)
+          ? defaultOverrides[d.key]
+          : d.default;
       return {
         ...d,
         ...ov,
@@ -370,8 +377,14 @@ export function validateSettingValue(key, value, defOverride = null) {
     return { ok: true, value };
   }
 
+  const toStrictNumber = (v: any) => {
+    if (typeof v === "boolean" || v === null || v === undefined || Array.isArray(v)) return NaN;
+    if (typeof v === "string" && v.trim() === "") return NaN;
+    return Number(v);
+  };
+
   if (def.type === "int") {
-    const n = Number(value);
+    const n = toStrictNumber(value);
     if (!Number.isInteger(n) || n < def.min || n > def.max) {
       return { ok: false, error: `${def.label} must be an integer from ${def.min} to ${def.max}.` };
     }
@@ -382,7 +395,7 @@ export function validateSettingValue(key, value, defOverride = null) {
     if (value === null || value === "" || value === undefined) {
       return { ok: true, value: null };
     }
-    const n = Number(value);
+    const n = toStrictNumber(value);
     if (!Number.isInteger(n) || n < def.min || n > def.max) {
       return { ok: false, error: `${def.label} must be blank or an integer from ${def.min} to ${def.max}.` };
     }
@@ -391,7 +404,7 @@ export function validateSettingValue(key, value, defOverride = null) {
 
   if (def.type === "debounce") {
     if (value === "auto") return { ok: true, value: "auto" };
-    const n = Number(value);
+    const n = toStrictNumber(value);
     if (!Number.isInteger(n) || n < def.min || n > def.max) {
       return { ok: false, error: `${def.label} must be "auto" or an integer from ${def.min} to ${def.max}.` };
     }
@@ -402,9 +415,9 @@ export function validateSettingValue(key, value, defOverride = null) {
     if (!value || typeof value !== "object") {
       return { ok: false, error: "Weights must be an object with dah, charSpace, and wordSpace." };
     }
-    const dah = Number(value.dah);
-    const charSpace = Number(value.charSpace);
-    const wordSpace = Number(value.wordSpace);
+    const dah = toStrictNumber(value.dah);
+    const charSpace = toStrictNumber(value.charSpace);
+    const wordSpace = toStrictNumber(value.wordSpace);
     if (!Number.isFinite(dah) || dah < WEIGHT_BOUNDS.dah.min || dah > WEIGHT_BOUNDS.dah.max) {
       return { ok: false, error: `Dah weight must be between ${WEIGHT_BOUNDS.dah.min} and ${WEIGHT_BOUNDS.dah.max}.` };
     }
@@ -494,8 +507,12 @@ export function validatePreset(raw, baseline = null, releaseSchema = null) {
 
   if (deviceDefs.wordWpm) {
     const effCharWpm = settings.wpm ?? baseline?.settings?.wpm ?? deviceDefs.wpm.default;
-    if (settings.wordWpm !== undefined && settings.wordWpm !== null && settings.wordWpm > effCharWpm) {
-      errors.push(`Farnsworth word speed (${settings.wordWpm} WPM) cannot exceed character speed (${effCharWpm} WPM).`);
+    const hasOwnWordWpm = Object.prototype.hasOwnProperty.call(settings, "wordWpm");
+    const effWordWpm = hasOwnWordWpm ? settings.wordWpm : (baseline?.settings?.wordWpm ?? null);
+    if (hasOwnWordWpm && settings.wordWpm === effCharWpm) {
+      settings.wordWpm = null;
+    } else if (effWordWpm !== null && effWordWpm !== undefined && effWordWpm > effCharWpm) {
+      errors.push(`Farnsworth word speed (${effWordWpm} WPM) cannot exceed character speed (${effCharWpm} WPM).`);
     }
   }
 
@@ -522,10 +539,13 @@ export function validatePreset(raw, baseline = null, releaseSchema = null) {
           errors.push(`Invalid message slot "${slot}". Expected 1–4.`);
         } else if (typeof text !== "string") {
           errors.push(`Message ${slot} must be a string.`);
-        } else if (text.length > 256) {
-          errors.push(`Message ${slot} exceeds 256 characters.`);
         } else {
-          messages[String(slot)] = text.replace(/[\r\n]+/g, " ").trim();
+          const normalized = text.replace(/[\r\n]+/g, " ").trim();
+          if (normalized.length > MESSAGE_MAX_LENGTH) {
+            errors.push(`Message ${slot} exceeds ${MESSAGE_MAX_LENGTH} characters (${normalized.length}).`);
+          } else {
+            messages[String(slot)] = normalized;
+          }
         }
       }
     }

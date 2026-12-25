@@ -5,6 +5,7 @@ import {
   ALL_DEVICE_IDS,
   DEVICE_IDS,
   LEGACY_PRESET_SCHEMA,
+  MESSAGE_MAX_LENGTH,
   PRESET_SCHEMA,
   collectConfigWarnings,
   createEmptyPreset,
@@ -17,6 +18,7 @@ import {
   resolveEffectiveConfig,
   resolveUrlParams,
   validatePreset,
+  validateSettingValue,
 } from "../src/lib/model.ts";
 import {
   computeDiff,
@@ -368,4 +370,78 @@ test("parseDeviceQueryParam and resolveUrlParams support direct links for pro, m
     action: null,
     releaseBaseUrl: null,
   });
+});
+
+test("regression: MIDI /dump with /map defaults infers midi without Pro inputs, and URL/parser/validation guards hold", () => {
+  // Real MIDI /dump parsed WITHOUT deviceId must infer midi and never populate Pro-only inputs
+  const inferredMidi = parseDumpText(midiFixture.dump);
+  assert.equal(inferredMidi.inferredDevice, "midi");
+  assert.equal(inferredMidi.inferredConfidence, "explicit");
+  assert.equal(inferredMidi.preset.device, "midi");
+  assert.equal(inferredMidi.preset.mappings["button-1"], undefined);
+  assert.equal(inferredMidi.preset.mappings["paddle-tip"], "left-paddle");
+  assert.equal(inferredMidi.preset.mappings["paddle-ring"], "right-paddle");
+
+  // URL param hardening: reject untrusted releaseBaseUrl hosts & XSS release payloads, allow Halibut & localhost
+  const evilParams = resolveUrlParams(
+    "?release=%3Cimg%20src=x%20onerror=alert(1)%3E&releaseBaseUrl=https://evil.example/releases",
+  );
+  assert.equal(evilParams.release, null);
+  assert.equal(evilParams.releaseBaseUrl, null);
+
+  const trustedParams = resolveUrlParams(
+    "?release=2026-12-21.0&releaseBaseUrl=https://halibut-electronics.github.io/HaliKey-Releases/releases/",
+  );
+  assert.equal(trustedParams.release, "2026-12-21.0");
+  assert.equal(trustedParams.releaseBaseUrl, "https://halibut-electronics.github.io/HaliKey-Releases/releases");
+
+  // Strict numeric validation rejects booleans, null, arrays, and empty strings
+  assert.equal(validateSettingValue("wpm", true).ok, false);
+  assert.equal(validateSettingValue("wpm", "").ok, false);
+  assert.equal(validateSettingValue("wpm", null).ok, false);
+  assert.equal(validateSettingValue("debounce", "").ok, false);
+
+  // MESSAGE_MAX_LENGTH (111) enforcement in validatePreset
+  const okPreset = createEmptyPreset("Max msg", "", "midi");
+  okPreset.messages["1"] = "A".repeat(MESSAGE_MAX_LENGTH);
+  assert.equal(validatePreset(okPreset).ok, true);
+  const tooLong = createEmptyPreset("Too long", "", "midi");
+  tooLong.messages["1"] = "A".repeat(MESSAGE_MAX_LENGTH + 1);
+  assert.equal(validatePreset(tooLong).ok, false);
+
+  // Farnsworth wordWpm === wpm produces zero diff and lowering wpm never emits invalid /wpm <low> <high>
+  const devCfg = createFactoryConfig("pro");
+  devCfg.settings.wpm = 20;
+  devCfg.settings.wordWpm = null;
+  const sameWordPreset = createEmptyPreset("Equal wordWpm", "", "pro");
+  sameWordPreset.settings.wpm = 20;
+  sameWordPreset.settings.wordWpm = 20;
+  assert.equal(computeDiff(sameWordPreset, devCfg).commands.length, 0);
+
+  const farnDev = createFactoryConfig("pro");
+  farnDev.settings.wpm = 25;
+  farnDev.settings.wordWpm = 18;
+  const lowerCharOnly = createEmptyPreset("Lower char", "", "pro");
+  lowerCharOnly.settings.wpm = 15;
+  const lowerDiff = computeDiff(lowerCharOnly, farnDev);
+  assert.deepEqual(lowerDiff.commands, ["/wpm 15"]);
+
+  // Bare /debounce and bare /msg 1 warn instead of mutating silently; embedded quotes in /msg stay intact
+  const edgeDump = parseDumpText('/debounce\n/msg 1\n/msg 2 cq "test" de n1rwj\n', { deviceId: "midi" });
+  assert.ok(edgeDump.warnings.some((w) => /debounce/i.test(w)));
+  assert.ok(edgeDump.warnings.some((w) => /msg/i.test(w)));
+  assert.equal(edgeDump.preset.messages["2"], 'cq "test" de n1rwj');
+
+  // /show message lines containing keywords must not pollute device/firmware detection
+  const trickyShow = parseShowText(
+    [
+      "HaliKey MIDI firmware 2026-12-21.0",
+      "Hardware: v2.0",
+      "  1: HaliKey Pro USB name: FAKE",
+      "  2: Serial number: BADD",
+      "USB name: HaliKey MIDI-YK9P   Serial number: YK9P",
+    ].join("\n"),
+  );
+  assert.equal(trickyShow.deviceModel, "midi");
+  assert.equal(trickyShow.deviceId, "YK9P");
 });

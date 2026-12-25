@@ -1,6 +1,6 @@
 # Hardware Bring-Up & Live WebSerial Integration Guide
 
-This document describes what is already wired up to talk to a real **HaliKey Pro** over USB WebSerial, what is currently inferred from the [HaliKey Pro User's Guide](https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20Pro%20User%20Guide.pdf) (`2026-12-17.0`), and the exact verification steps to replace every assumption with hardware-tested behavior once a physical unit is on the bench.
+This document describes what is already wired up to talk to a real **HaliKey Pro / MIDI+ / MIDI** over USB WebSerial, what has been verified on live HaliKey MIDI (`2026-12-21.0`) hardware, what is inferred from the [HaliKey Pro User's Guide](https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20Pro%20User%20Guide.pdf) (`2026-12-21.0`), and the exact verification steps once a physical Pro unit is on the bench.
 
 ## Current status: Real vs. Mocked
 
@@ -35,7 +35,7 @@ Also capture:
 2. **Initial connect behavior:** Does opening the serial port emit a banner or prompt? Does the device echo typed characters back? Are line endings `\r\n` or `\n`?
 3. **Error response format:** Send an intentionally invalid command (e.g. `/wpm 999`, `/map paddle-tip bogus`, `/unknown`) and record the exact error text so `WebSerialTransport.applyCommands()` can detect and surface firmware rejections instead of assuming every command succeeded.
 
-Save the sanitized transcript as a fixture in `tests/` (for example `tests/fixtures/real-device-2026-12-17.txt`) and add parser round-trip tests in [tests/model_and_cli.test.mjs](../tests/model_and_cli.test.mjs).
+Save the sanitized transcript as a fixture in `tests/fixtures/` (alongside [tests/fixtures/midi-2026-12-21.0.json](../tests/fixtures/midi-2026-12-21.0.json)) and add parser round-trip tests in [tests/model_and_cli.test.ts](../tests/model_and_cli.test.ts).
 
 ---
 
@@ -51,8 +51,7 @@ Inspect [src/lib/transport.ts](../src/lib/transport.ts) against the live unit:
 3. **Error detection during `applyCommands()`:**
    - Check each command's response for the firmware's error prefix/pattern and halt or flag failed commands during "Write to HaliKey Pro" before sending `/save`.
 4. **`/reboot` and `/wipe` USB re-enumeration:**
-   - Verify whether `/reboot` and `/wipe` drop the USB CDC port immediately.
-   - Update `btn-device-reboot` and `btn-device-wipe` in [src/lib/ui/configurator.ts](../src/lib/ui/configurator.ts) so a disconnect triggered by `/reboot` or `/wipe` shows a friendly *"HaliKey is rebooting — reconnect once it finishes starting up"* message rather than an unexpected disconnect error.
+   - Already handled in [src/lib/ui/configurator.ts](../src/lib/ui/configurator.ts) (expected-disconnect guard shows a friendly reboot/wipe status message rather than an unexpected-disconnect error); verify timing on physical HaliKey Pro hardware.
 5. **Read-back verification after write:**
    - Confirm that writing a diff (including simultaneous `wpmmin` + `wpmmax` changes, Farnsworth `/wpm [char] [word]`, `/weights`, `/map`, and `/msg 1 ""` clearing) results in zero remaining diff on the automatic `/dump` read-back.
 

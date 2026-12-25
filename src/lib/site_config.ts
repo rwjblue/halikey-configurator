@@ -44,7 +44,14 @@ export function resolveSiteConfig(env: Record<string, string | boolean | undefin
   const repoUrl = String(env.PUBLIC_REPO_URL || "").trim() ||
     (ghRepo ? `https://github.com/${ghRepo}` : DEFAULT_REPO_URL);
 
-  const siteUrl = normalizeSiteUrl(String(env.PUBLIC_SITE_URL || "").trim() || DEFAULT_SITE_URL);
+  let derivedSiteUrl = DEFAULT_SITE_URL;
+  if (ghRepo.includes("/")) {
+    const [owner, repo] = ghRepo.split("/", 2);
+    if (owner && repo) {
+      derivedSiteUrl = `https://${owner.toLowerCase()}.github.io/${repo}/`;
+    }
+  }
+  const siteUrl = normalizeSiteUrl(String(env.PUBLIC_SITE_URL || "").trim() || derivedSiteUrl);
 
   return { isOfficial, repoUrl, siteUrl };
 }

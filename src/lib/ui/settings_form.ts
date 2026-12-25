@@ -83,6 +83,7 @@ export function renderCategorySettings(
       const chk = document.createElement("input");
       chk.type = "checkbox";
       chk.checked = Boolean(val);
+      chk.setAttribute("aria-label", def.label);
       chk.addEventListener("change", () => onInclude(def.key, chk.checked));
       toggleLabel.append(chk, document.createTextNode(val ? "Enabled (On)" : "Disabled (Off)"));
       ctrlRow.append(toggleLabel);
@@ -104,6 +105,9 @@ export function renderCategorySettings(
         }
         if (def.key === "wpmmax" && effective.settings.wpmmin !== undefined && n <= effective.settings.wpmmin) {
           n = effective.settings.wpmmin + 1;
+        }
+        if (def.key === "wpm" && effective.settings.wordWpm !== null && effective.settings.wordWpm !== undefined && n <= effective.settings.wordWpm) {
+          onInclude("wordWpm", null);
         }
         onInclude(def.key, n);
       });
@@ -131,7 +135,7 @@ export function renderCategorySettings(
         let n = Math.round(Number(num.value));
         if (!Number.isFinite(n)) return;
         n = Math.max(def.min, Math.min(effective.settings.wpm, n));
-        onInclude(def.key, n);
+        onInclude(def.key, n === effective.settings.wpm ? null : n);
       });
       const clearBtn = document.createElement("button");
       clearBtn.type = "button";
@@ -142,6 +146,7 @@ export function renderCategorySettings(
     } else if (def.type === "debounce") {
       const modeSel = document.createElement("select");
       modeSel.className = "select";
+      modeSel.setAttribute("aria-label", `${def.label} mode`);
       modeSel.innerHTML = `<option value="auto">Auto</option><option value="manual">Manual (ms)</option>`;
       modeSel.value = val === "auto" ? "auto" : "manual";
       const num = document.createElement("input");
@@ -149,6 +154,7 @@ export function renderCategorySettings(
       num.className = "input mono";
       num.min = "0";
       num.max = "50";
+      num.setAttribute("aria-label", `${def.label} milliseconds`);
       num.value = val === "auto" ? "5" : String(val);
       num.hidden = val === "auto";
       modeSel.addEventListener("change", () => {

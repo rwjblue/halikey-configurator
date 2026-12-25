@@ -7,7 +7,7 @@ A static web configurator, native `/dump` preset manager, built-in UF2 firmware 
 - **[HaliKey Pro](https://electronics.halibut.com/product/halikey-pro/)** (`?device=pro`) — RP2350 · hardware iambic keyer, ~2 ms sidetone, USB/Morse audio mixer, OLED menu, 4 message buttons, 3 rotary knobs, 11 remappable inputs
 - **[HaliKey MIDI+](https://electronics.halibut.com/product/halikey/)** (`?device=midi-plus`) — RP2040 · 3-input 3.5 mm TRRS jack with CTIA headset splitter support, 4 stored CW messages, single RGB Status LED, boot-time TRS Sleeve short detection
 - **[HaliKey MIDI](https://electronics.halibut.com/product/halikey/)** (`?device=midi`) — RP2040 · 2-input 3.5 mm TRS jack, `/ptttip` parallel PTT switch support, 4 stored CW messages, single RGB Status LED
-- **[HaliKey Serial / v1](https://electronics.halibut.com/product/halikey/)** (`?device=serial`) — FTDI hardware flow-control adapter (no firmware/CLI) · dedicated pinout, parallel PTT wiring, software setup reference, and live `CTS` / `DSR` / `DCD` signal visualizer
+- **[HaliKey Serial / v1](https://electronics.halibut.com/product/halikey/)** (`?device=serial`) — FTDI hardware flow-control adapter (no firmware/CLI) · dedicated pinout, parallel PTT wiring, software setup reference, and simulated `CTS` / `DSR` / `DCD` signal visualizer
 
 Deep-link any device (and optionally the Simulator tab, firmware release, or Firmware Updater) via query parameters, e.g. `?device=pro`, `?device=midi-plus`, `?device=midi`, `?device=serial`, `?device=midi-plus#simulator`, or `?action=flash`.
 
@@ -52,6 +52,10 @@ mise run check
 - [Versioned Firmware Release Artifacts Specification](docs/RELEASE_ARTIFACTS.md) — `releases/index.json`, per-version `schema.json` layout, and optional future WASM simulator contract (`sim_hal.h`).
 - [Hardware Bring-Up & Live WebSerial Integration Guide](docs/HARDWARE_INTEGRATION.md) — what is real vs. simulated today, how to capture bench transcripts, and how to verify live hardware I/O.
 - [Halibut Electronics Site Integration & Deployment Guide](docs/SITE_INTEGRATION.md) — how to host on `static.electronics.halibut.com` or GitHub Pages, embed/link from `electronics.halibut.com`, and swap production branding & firmware links.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
 
 ## Changelog
 

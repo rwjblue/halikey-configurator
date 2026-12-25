@@ -124,4 +124,29 @@ test("ReleaseRegistry reads /flasher/current.json for latest version and SHA-256
     registry.getCurrentManifest()?.sha256,
     "5b1641c88baa3a3e62596d48cd17fc619c8e4324b0f4f9184b206bdecf8fdabe",
   );
+
+  // Cached release resolved before loadIndex() refreshes updateAvailable dynamically after loadIndex()
+  let indexReady = false;
+  const raceRegistry = new ReleaseRegistry({
+    releaseBaseUrl: "https://example.invalid/releases",
+    flasherBaseUrl: "https://example.invalid/flasher",
+    fetchImpl: async (url) => {
+      if (indexReady && url.endsWith("/current.json")) {
+        return { ok: true, json: async () => ({ name: "2027-03-01.0" }) };
+      }
+      return { ok: false };
+    },
+  });
+  const beforeIdx = await raceRegistry.resolveRelease("2026-12-21.0");
+  assert.equal(beforeIdx.updateAvailable, false);
+  indexReady = true;
+  await raceRegistry.loadIndex();
+  const afterIdx = await raceRegistry.resolveRelease("2026-12-21.0");
+  assert.equal(afterIdx.updateAvailable, true);
+  assert.equal(afterIdx.latestVersion, "2027-03-01.0");
+
+  // Direct resolveRelease("original-midi") works even without { legacy: true }
+  const orig = await raceRegistry.resolveRelease("original-midi");
+  assert.equal(orig.resolvedVersion, "original-midi");
+  assert.equal(orig.schema.legacy, true);
 });

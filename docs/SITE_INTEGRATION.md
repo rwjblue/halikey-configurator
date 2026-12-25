@@ -1,6 +1,6 @@
 # Halibut Electronics Site Integration & Deployment Guide
 
-This guide covers how to host and wire the **HaliKey Pro Web Configurator & Simulator** into the live Halibut Electronics web presence (`electronics.halibut.com`, `static.electronics.halibut.com`, `hlbt.us`, and/or `Halibut-Electronics` GitHub Pages).
+This guide covers how to host and wire the **HaliKey Web Configurator & Simulator** (Pro · MIDI+ · MIDI · Serial) into the live Halibut Electronics web presence (`electronics.halibut.com`, `static.electronics.halibut.com`, `hlbt.us`, and/or `Halibut-Electronics` GitHub Pages).
 
 ## Architecture Overview
 
@@ -8,6 +8,7 @@ The app builds to **100% static HTML, CSS, and JS** via Astro (`output: 'static'
 
 - No backend API, no server runtime, no UI framework, and no cookies or tracking.
 - Set `ASTRO_BASE` at build time (default `/` for root domains, or `/HaliKey-Config` / `/halikey-configurator` for subpath hosting) via `ASTRO_BASE=/your-path npm run build`.
+- Optional build-time metadata overrides in [src/lib/site_config.ts](../src/lib/site_config.ts): `PUBLIC_SITE_URL`, `PUBLIC_REPO_URL`, and `PUBLIC_IS_OFFICIAL` (in GitHub Actions, `pages.yml` derives all of these automatically from `actions/configure-pages` and `github.repository`).
 - The built `dist/` folder contains everything needed in production (`index.html`, `_astro/`, `assets/`, `schemas/release-schema-v1.json`, `.nojekyll`).
 
 (`tests/`, `docs/`, `src/`, `mise.toml`, and `.github/` are development/CI files and do not need to be uploaded to a static host.)
@@ -32,9 +33,9 @@ Deploying the configurator alongside it (for example at `https://static.electron
 
 The repository already includes [.github/workflows/pages.yml](../.github/workflows/pages.yml), which runs `mise run check` (`astro check`, `node --test tests/*.test.ts`, `astro build`) and `mise run stage` to publish `_site/` to GitHub Pages.
 
-1. Transfer or fork the repository into the `Halibut-Electronics` GitHub organization (e.g. `Halibut-Electronics/HaliKey-Pro-Configurator`).
+1. Transfer or fork the repository into the `Halibut-Electronics` GitHub organization (e.g. `Halibut-Electronics/HaliKey-Configurator`).
 2. In GitHub repo settings → **Pages**, set **Source** to **GitHub Actions**.
-3. Push to `main` (or trigger the workflow manually). It publishes to `https://halibut-electronics.github.io/<repo-name>/` (or a custom subdomain such as `config.electronics.halibut.com` via CNAME).
+3. Push to `main` (or trigger the workflow manually). It publishes to `https://halibut-electronics.github.io/<repo-name>/` (or a custom subdomain such as `config.electronics.halibut.com` via CNAME) and automatically switches to official Halibut Electronics branding with zero code edits.
 
 ---
 
@@ -49,7 +50,7 @@ Just like `HaliKey-Flasher`, linking directly from WordPress pages to the static
     - HaliKey Pro: `https://<host>/?device=pro` (or `?device=pro#simulator`)
     - HaliKey MIDI+: `https://<host>/?device=midi-plus`
     - HaliKey MIDI: `https://<host>/?device=midi`
-    - HaliKey Serial / v1: `https://<host>/?device=serial` (pinouts, software setup, and live `CTS`/`DSR`/`DCD` visualizer)
+    - HaliKey Serial / v1: `https://<host>/?device=serial` (pinouts, software setup, and simulated `CTS`/`DSR`/`DCD` signal visualizer)
 - **Documentation hub** (`https://electronics.halibut.com/docs/`):
   - Add a **HaliKey Pro** section linking to the User Guide PDF, Firmware Flasher, and Web Configurator.
 - **HaliKey Pro User's Guide** (`HaliKey Pro User Guide.pdf`):
@@ -84,13 +85,13 @@ Before publishing as an official Halibut Electronics tool, swap or wire the rema
 - `ReleaseRegistry` ([src/lib/release_registry.ts](../src/lib/release_registry.ts)) automatically fetches `<releaseBaseUrl>/index.json` (plus `/flasher/current.json` and `built.js`) and pulls `<releaseBaseUrl>/<version>/schema.json` whenever a device connects, showing an *"Update available"* banner when older firmware is detected. See [RELEASE_ARTIFACTS.md](RELEASE_ARTIFACTS.md) for the exact release-tree layout and `window.HALIKEY_CONFIG_BRANDING.releaseBaseUrl` override.
 
 ### 2. Halibut Electronics Brand Assets & Fonts
-- **Fonts:** [src/layouts/Layout.astro](../src/layouts/Layout.astro) currently loads `Raleway` and `JetBrains Mono` from Google Fonts (`fonts.googleapis.com`). To eliminate third-party CDN calls (matching Halibut's self-hosted static ethos), bundle WOFF2 font files locally under `public/assets/fonts/` or use the site's self-hosted font stack.
-- **Logo & Favicon:** Add Halibut Electronics' official favicon (`cropped-Fish-512x512-clear`) in `public/assets/` and optionally swap the inline SVG fish mark in [src/components/Header.astro](../src/components/Header.astro) with the official vector artwork.
-- **Official vs. Unofficial branding switch:** By default, the app displays an **`Unofficial · N1RWJ`** header pill, dismissible top disclaimer banner, and community footer stating it is not affiliated with or endorsed by Halibut Electronics. When deployed officially by Halibut Electronics, load a one-line `branding.js` setting `window.HALIKEY_CONFIG_BRANDING = { official: true };` (matching the pattern in `SmittyHalibut/RPI_Uploader`) to hide the unofficial notice and switch to official Halibut Electronics branding without editing app code.
+- **Fonts:** The site uses native system sans and monospace font stacks (zero third-party font CDN requests and zero FOUT on reload).
+- **Logo & Favicon:** Official Halibut Electronics branding can optionally swap [public/assets/favicon.svg](../public/assets/favicon.svg) or the inline SVG fish mark in [src/components/Header.astro](../src/components/Header.astro).
+- **Official vs. Unofficial branding switch:** When hosted under `Halibut-Electronics` on GitHub Pages, served from `*.halibut.com` / `halibut-electronics.github.io`, or built with `PUBLIC_IS_OFFICIAL=1`, official branding activates automatically (hiding the `Unofficial · N1RWJ` pill and top disclaimer banner, and switching Open Graph metadata to `public/assets/og-card-official.png`). You can also override it at runtime via `window.HALIKEY_CONFIG_BRANDING = { official: true };` (matching the pattern in `SmittyHalibut/RPI_Uploader`).
 
 ### 3. Starter Presets & Community Sharing
 - Review the starter presets in [src/lib/presets_builtin.ts](../src/lib/presets_builtin.ts) (currently using `n6mts` as the example callsign) or add an editable callsign field that substitutes into starter CW memories automatically.
-- Update the `$id` in [schemas/release-schema-v1.json](../schemas/release-schema-v1.json) to match the final production URL where schemas are hosted.
+- Update the `$id` in [public/schemas/release-schema-v1.json](../public/schemas/release-schema-v1.json) to match the final production URL where schemas are hosted.
 - Optionally add a URL hash / query-string preset loader (e.g. `?preset=<url>` or `#share=<base64>`) so operators on `halibut-electronics.groups.io` can share one-click `/dump` preset links.
 
 ---

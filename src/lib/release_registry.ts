@@ -222,12 +222,22 @@ export class ReleaseRegistry {
     }
 
     this._latestVersion = latest;
+    // Refresh cached release entries so updateAvailable/latestVersion stay accurate after async loadIndex()
+    for (const cached of this._schemaCache.values()) {
+      const compareVer = cached.source === "bundled-fallback" ? cached.requestedVersion : cached.resolvedVersion;
+      cached.latestVersion = latest;
+      cached.updateAvailable = cached.requestedVersion === "original-midi" || this._isOlderThanLatest(compareVer);
+    }
     this._indexCache = { latest, releases: merged, source };
     return this._indexCache;
   }
 
   getLatestVersion() {
     return this._latestVersion;
+  }
+
+  getDefaultUf2Url() {
+    return `${this.flasherBaseUrl}/firmware-current.uf2`;
   }
 
   getCurrentManifest() {
@@ -239,15 +249,20 @@ export class ReleaseRegistry {
    * Tries <releaseBaseUrl>/<version>/schema.json first, then falls back to bundled.
    */
   async resolveRelease(version, { legacy = false } = {}) {
-    const requested = legacy || version === "legacy-midi" || version === "original-midi"
+    const isLegacy = legacy || version === "legacy-midi" || version === "original-midi";
+    const requested = isLegacy
       ? "original-midi"
       : (String(version || "").trim() || DEFAULT_FIRMWARE_VERSION);
     if (this._schemaCache.has(requested)) {
-      return this._schemaCache.get(requested);
+      const cached = this._schemaCache.get(requested);
+      const compareVer = cached.source === "bundled-fallback" ? cached.requestedVersion : cached.resolvedVersion;
+      cached.latestVersion = this._latestVersion;
+      cached.updateAvailable = isLegacy || this._isOlderThanLatest(compareVer);
+      return cached;
     }
 
     // Try remote release tree first for non-legacy versions
-    if (!legacy && this.fetchImpl) {
+    if (!isLegacy && this.fetchImpl) {
       const url = `${this.releaseBaseUrl}/${encodeURIComponent(requested)}/schema.json`;
       try {
         const res = await this.fetchImpl(url, { cache: "no-cache" });
@@ -281,7 +296,7 @@ export class ReleaseRegistry {
         source: "bundled",
         url: null,
         schema,
-        updateAvailable: legacy || this._isOlderThanLatest(schema.version),
+        updateAvailable: isLegacy || this._isOlderThanLatest(schema.version),
         latestVersion: this._latestVersion,
       };
       this._schemaCache.set(requested, entry);

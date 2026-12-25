@@ -21,10 +21,10 @@ Recommended layout inside `Halibut-Electronics/HaliKey-Releases` (or `static.ele
 HaliKey-Releases/
 ├── flasher/
 │   ├── firmware-current.uf2
-│   └── built.js                     # existing: document.write("2026-12-17.0");
+│   └── built.js                     # existing: document.write("2026-12-21.0");
 └── releases/
     ├── index.json                   # manifest of all published releases + latest pointer
-    ├── 2026-12-17.0/
+    ├── 2026-12-21.0/
     │   ├── firmware.uf2             # optional archived UF2 for this release
     │   ├── schema.json              # REQUIRED: configurator capabilities for this version
     │   ├── halikey-sim.js           # OPTIONAL: Emscripten ES module loader
@@ -40,7 +40,7 @@ HaliKey-Releases/
 
 - **GitHub Pages** (`https://halibut-electronics.github.io/HaliKey-Releases/releases/...`) automatically serves `Access-Control-Allow-Origin: *`, so the configurator can fetch `index.json`, `schema.json`, and `halikey-sim.js`/`.wasm` cross-origin with no extra configuration.
 - If hosted on `static.electronics.halibut.com`, serve `.json` as `application/json`, `.js` as `text/javascript`, and `.wasm` as `application/wasm` (with `Access-Control-Allow-Origin: *` if the configurator lives on another origin).
-- **Testing locally before publishing:** The configurator supports `?releaseBaseUrl=` (for `http://` / `https://` URLs) or `window.HALIKEY_CONFIG_BRANDING = { releaseBaseUrl: "..." }`. You can serve your local `releases/` folder with any static server and test immediately against the live site:
+- **Testing locally before publishing:** The configurator supports `?releaseBaseUrl=` (restricted to loopback `localhost`/`127.0.0.1`/`[::1]` or trusted `https://` Halibut Electronics origins) or `window.HALIKEY_CONFIG_BRANDING = { releaseBaseUrl: "..." }`. You can serve your local `releases/` folder with any static server and test immediately against the live site:
   ```text
   https://rwjblue.github.io/halikey-configurator/?releaseBaseUrl=http://127.0.0.1:8000/releases
   ```
@@ -54,18 +54,18 @@ Fetched once on page load (`<releaseBaseUrl>/index.json`, `cache: "no-cache"`). 
 ```json
 {
   "schema": "halikey-release-index-v1",
-  "latest": "2026-12-17.0",
+  "latest": "2026-12-21.0",
   "releases": [
     {
-      "version": "2026-12-17.0",
-      "label": "2026-12-17.0 (Unified Pro + MIDI/MIDI+)",
-      "date": "2026-12-17",
+      "version": "2026-12-21.0",
+      "label": "2026-12-21.0 (Unified Pro + MIDI/MIDI+)",
+      "date": "2026-12-21",
       "notes": "Unified HaliKey firmware covering HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI.",
       "artifacts": {
-        "schema": "2026-12-17.0/schema.json",
+        "schema": "2026-12-21.0/schema.json",
         "uf2": "../flasher/firmware-current.uf2",
-        "js": "2026-12-17.0/halikey-sim.js",
-        "wasm": "2026-12-17.0/halikey-sim.wasm"
+        "js": "2026-12-21.0/halikey-sim.js",
+        "wasm": "2026-12-21.0/halikey-sim.wasm"
       }
     }
   ]
@@ -73,7 +73,7 @@ Fetched once on page load (`<releaseBaseUrl>/index.json`, `cache: "no-cache"`). 
 ```
 
 ### Field Notes
-- `version`: **Must match the exact version string printed on the first line of `/show`** (e.g. `HaliKey Pro firmware 2026-12-17.0` → `"2026-12-17.0"`). Version comparison parses `YYYY-MM-DD.N` chronologically.
+- `version`: **Must match the exact version string printed on the first line of `/show`** (e.g. `HaliKey Pro firmware 2026-12-21.0` → `"2026-12-21.0"`). Version comparison parses `YYYY-MM-DD.N` chronologically.
 - `artifacts.js` / `artifacts.wasm`: Set to `null` (or omit) for releases that do not ship a WASM simulator build; the configurator will automatically use its built-in JS behavioral simulator for those releases.
 - `legacy`: Optional boolean (`true`) for historical pre-rewrite MIDI releases that do not support `/dump` or `/map`.
 
@@ -81,18 +81,18 @@ Fetched once on page load (`<releaseBaseUrl>/index.json`, `cache: "no-cache"`). 
 
 ## Part 2: `releases/<version>/schema.json`
 
-Fetched automatically whenever a user selects a release or connects a device whose `/show` reports `<version>` (`<releaseBaseUrl>/<version>/schema.json`). Validated against [`schemas/release-schema-v1.json`](../schemas/release-schema-v1.json).
+Fetched automatically whenever a user selects a release or connects a device whose `/show` reports `<version>` (`<releaseBaseUrl>/<version>/schema.json`). Documented by JSON Schema [`public/schemas/release-schema-v1.json`](../public/schemas/release-schema-v1.json).
 
 ### How to Generate It
 The cleanest approach is a tiny script in your firmware build/release pipeline (Python, Node, or a small C host binary compiled from your firmware's own command/config table headers) that emits `schema.json` from the same `#define`s / tables your firmware compiles with. That guarantees the configurator can never drift out of sync with firmware ranges, defaults, or supported commands.
 
-### Full Example (`releases/2026-12-17.0/schema.json`)
+### Full Example (`releases/2026-12-21.0/schema.json`)
 
 ```json
 {
   "schema": "halikey-release-schema-v1",
-  "version": "2026-12-17.0",
-  "label": "2026-12-17.0 (Unified Pro + MIDI/MIDI+)",
+  "version": "2026-12-21.0",
+  "label": "2026-12-21.0 (Unified Pro + MIDI/MIDI+)",
   "notes": "Unified HaliKey firmware covering Pro, MIDI+, and MIDI.",
   "artifacts": {
     "uf2": "../flasher/firmware-current.uf2",
@@ -106,7 +106,7 @@ The cleanest approach is a tiny script in your firmware build/release pipeline (
         "swap", "amemory", "interrupt", "swmsg",
         "tone", "sidetone", "ramp", "volmode",
         "pttkey", "pttlead", "ptthang", "breakin",
-        "led", "ledbrightness", "menutimeout", "debounce", "timing"
+        "led", "ledbrightness", "menutimeout", "debounce", "timing", "debug"
       ],
       "digitalInputs": [
         "paddle-tip", "paddle-ring", "paddle-sleeve",
@@ -121,9 +121,9 @@ The cleanest approach is a tiny script in your firmware build/release pipeline (
     },
     "midi-plus": {
       "settings": [
-        "wpm", "weights", "swap", "interrupt",
+        "wpm", "wordWpm", "weights", "swap", "interrupt",
         "pttkey", "pttlead", "ptthang", "breakin",
-        "led", "ledbrightness", "debounce", "timing"
+        "led", "ledbrightness", "debounce", "timing", "debug"
       ],
       "digitalInputs": ["paddle-tip", "paddle-ring", "paddle-sleeve"],
       "knobInputs": [],
@@ -134,9 +134,9 @@ The cleanest approach is a tiny script in your firmware build/release pipeline (
     },
     "midi": {
       "settings": [
-        "ptttip", "wpm", "weights", "swap", "interrupt",
+        "ptttip", "wpm", "wordWpm", "weights", "swap", "interrupt",
         "pttkey", "pttlead", "ptthang", "breakin",
-        "led", "ledbrightness", "debounce", "timing"
+        "led", "ledbrightness", "debounce", "timing", "debug"
       ],
       "digitalInputs": ["paddle-tip", "paddle-ring"],
       "knobInputs": [],
@@ -156,10 +156,10 @@ The cleanest approach is a tiny script in your firmware build/release pipeline (
 | --- | --- | --- | --- | --- |
 | `mode` | `/mode` | `enum` | `"b"` (Pro only) | `"b"`, `"a"`, `"straight"`, `"sw"` |
 | `wpm` | `/wpm` | `int` | `20` | `5`–`60` |
-| `wordWpm` | `/wpm <c> <w>` | `nullableInt` | `null` (Pro only) | `null` or `5`–`wpm` (Farnsworth) |
+| `wordWpm` | `/wpm <c> <w>` | `nullableInt` | `null` | `null` or `5`–`wpm` (Farnsworth; Pro, MIDI+, MIDI) |
 | `wpmmin` | `/wpmmin` | `int` | `10` (Pro only) | `5`–`59` (`< wpmmax`) |
 | `wpmmax` | `/wpmmax` | `int` | `35` (Pro only) | `6`–`60` (`> wpmmin`) |
-| `weights` | `/weights` | `weights` | `{dah:3, charSpace:3, wordSpace:7}` | dah `1`–`10`, char `1`–`20`, word `1`–`30` |
+| `weights` | `/weights` | `weights` | `{dah:3, charSpace:3, wordSpace:7}` | dah `1.5`–`6`, char `1`–`15`, word `2`–`30` |
 | `swap` | `/swap` | `bool` | `false` | `on` / `off` |
 | `amemory` | `/amemory` | `bool` | `true` (Pro only) | `on` / `off` |
 | `interrupt` | `/interrupt` | `bool` | `true` | `on` / `off` |
@@ -178,6 +178,7 @@ The cleanest approach is a tiny script in your firmware build/release pipeline (
 | `menutimeout` | `/menutimeout` | `int` | `30` (Pro only) | `0`–`3600` s (`0` = never) |
 | `debounce` | `/debounce` | `debounce` | `"auto"` | `"auto"` or `0`–`50` ms |
 | `timing` | `/timing` | `bool` | `true` | `on` / `off` |
+| `debug` | `/debug` | `bool` | `false` | `on` / `off` |
 
 ### Overriding Ranges or Options Per Release (`settingOverrides`)
 If a future release changes a setting's bounds, default, label, or options (for example bumping `/wpm` max to `80` or adding a new keyer mode), emit `settingOverrides` inside `devices.<model>` and the configurator applies it automatically with no frontend update required:
@@ -410,7 +411,7 @@ emcc \
   -sENVIRONMENT=web \
   -sEXPORTED_FUNCTIONS='["_sim_abi_version","_sim_init","_sim_boot","_sim_tick","_sim_set_input","_sim_set_knob","_sim_serial_rx","_sim_get_oled_fb","_malloc","_free"]' \
   -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap","UTF8ToString","stringToUTF8","lengthBytesUTF8","HEAPU8"]' \
-  -o releases/2026-12-17.0/halikey-sim.js
+  -o releases/2026-12-21.0/halikey-sim.js
 ```
 
 Emscripten outputs two files side by side:
@@ -429,7 +430,7 @@ In the browser simulator, `sim_hal_flash_save` / `sim_hal_flash_load` can simply
 If you hand this document to a coding agent inside the `HaliKey-Releases` repo, here is the exact sequence:
 
 1. **Emit `schema.json` from firmware definitions:**
-   - Add a build/release script (e.g. `scripts/generate_release_schema.py` or a Makefile/CMake target) that reads your firmware's actual settings table, ranges, defaults, and input definitions for `pro`, `midi-plus`, and `midi`, and writes `releases/<version>/schema.json` conforming to [`schemas/release-schema-v1.json`](../schemas/release-schema-v1.json).
+   - Add a build/release script (e.g. `scripts/generate_release_schema.py` or a Makefile/CMake target) that reads your firmware's actual settings table, ranges, defaults, and input definitions for `pro`, `midi-plus`, and `midi`, and writes `releases/<version>/schema.json` conforming to [`public/schemas/release-schema-v1.json`](../public/schemas/release-schema-v1.json).
 2. **Maintain `releases/index.json`:**
    - Update your release script so cutting a release appends/prepends the new `<version>` entry to `releases/index.json` and updates `"latest"`.
    - Backfill any older supported releases you want historical users to be able to configure cleanly.

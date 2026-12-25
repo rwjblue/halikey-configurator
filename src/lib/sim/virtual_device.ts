@@ -13,6 +13,7 @@ import {
   DIGITAL_INPUT_IDS,
   KEYER_MODES,
   KNOB_INPUT_IDS,
+  MESSAGE_MAX_LENGTH,
   MESSAGE_SLOTS,
   cloneConfig,
   createDefaultMappings,
@@ -111,6 +112,7 @@ export class VirtualHaliKeyPro {
   menu: any;
   hold14Start: any;
   hold14Triggered: any;
+  _farnsworthRatio: number | null;
   _listeners: any;
 
   constructor({
@@ -178,6 +180,7 @@ export class VirtualHaliKeyPro {
     };
     this.hold14Start = null;
     this.hold14Triggered = false;
+    this._farnsworthRatio = null;
 
     this._listeners = new Set();
     this.boot(now);
@@ -338,8 +341,13 @@ export class VirtualHaliKeyPro {
         const oldWord = this.config.settings.wordWpm;
         this.config.settings.wpm = newWpm;
         if (oldWord !== null && oldWord !== undefined && oldChar > 0) {
-          const ratio = oldWord / oldChar;
-          this.config.settings.wordWpm = Math.max(5, Math.min(newWpm, Math.round(newWpm * ratio)));
+          if (this._farnsworthRatio === null || this._farnsworthRatio === undefined) {
+            this._farnsworthRatio = oldWord / oldChar;
+          }
+          const scaled = Math.max(5, Math.min(newWpm, Math.round(newWpm * this._farnsworthRatio)));
+          this.config.settings.wordWpm = scaled;
+        } else {
+          this._farnsworthRatio = null;
         }
         this._markDirty(now);
       }
@@ -526,16 +534,23 @@ export class VirtualHaliKeyPro {
     }
     const timeline = buildMessageTimeline(text, this.config.settings);
     if (timeline.length === 0) return false;
+    const leadMs = (!localOnly && this.config.settings.pttkey && !this.pttAsserted)
+      ? Math.max(0, Number(this.config.settings.pttlead) || 0)
+      : 0;
+    const fullTimeline = leadMs > 0
+      ? [{ on: false, durationMs: leadMs, charIndex: 0, leadIn: true }, ...timeline]
+      : timeline;
 
     this.playback = {
       slot: key,
       text,
       localOnly,
-      timeline,
+      timeline: fullTimeline,
       index: 0,
-      segEnd: now + timeline[0].durationMs,
+      segEnd: now + fullTimeline[0].durationMs,
       charIndex: 0,
     };
+    this._syncOutputs(now);
     this._emit("msg");
     return true;
   }
@@ -686,11 +701,13 @@ export class VirtualHaliKeyPro {
     // Automatic PTT & Break-In (Pro: all hardware keying + msgs; MIDI/MIDI+: messages!)
     let autoPttWanted = false;
     const autoPttAllowed = s.pttkey && (mode !== "sw" || msgTransmitting);
+    const inPttLeadIn = Boolean(msgTransmitting && this.playback?.timeline?.[this.playback.index]?.leadIn);
     if (autoPttAllowed) {
       if (txStraight) {
+        autoPttWanted = true;
         this.autoPttUntil = now + (s.ptthang ?? 250);
       }
-      if (msgTransmitting && !s.breakin) {
+      if (msgTransmitting && (!s.breakin || inPttLeadIn)) {
         autoPttWanted = true;
         this.autoPttUntil = Math.max(this.autoPttUntil, now + (s.ptthang ?? 250));
       } else if (now < this.autoPttUntil) {
@@ -885,7 +902,7 @@ export class VirtualHaliKeyPro {
       if (cmd === "/help") {
         return "Original HaliKey MIDI firmware (pre-2026-12). Use the Firmware Updater (halibut-electronics.github.io/HaliKey-Releases/flasher/) for unified /dump, /map, and /msg support.";
       }
-      return `Error: "${cmd}" requires unified HaliKey firmware (2026-12-17.0 or newer).`;
+      return `Error: "${cmd}" requires unified HaliKey firmware (2026-12-21.0 or newer).`;
     }
 
     const supportedSettings = new Set(getDeviceSettingDefs(this.deviceModel).map((d) => d.key));
@@ -934,10 +951,27 @@ export class VirtualHaliKeyPro {
         const cmds = getDeviceSettingDefs(this.deviceModel).map((d) => d.command);
         return [
           `${this.profile.name} Serial Console Commands:`,
-          "  /show, /dump, /save, /wipe, /reboot, /reset, /id [XXXX]",
+          "  /show, /status, /dump, /save, /wipe, /reboot, /reset, /bootsel, /id [XXXX]",
           "  Settings: " + [...new Set(cmds)].join(", "),
           "  Inputs & Messages: /map, /msg, /sendmsg" + (this.profile.hasPlayMsg ? ", /playmsg" : ""),
         ].join("\n");
+      }
+
+      case "/status": {
+        const lines = [
+          "status_begin",
+          `firmware=${this.firmwareVersion}`,
+          `device=${this.deviceModel}`,
+          `id=${this.deviceId}`,
+          `mode=${this.profile.hasHardwareKeyer ? s.mode : "sw"}`,
+          `wpm=${s.wpm}`,
+          `word_wpm=${s.wordWpm ?? s.wpm}`,
+          `ptt=${this.pttAsserted ? 1 : 0}`,
+          `key=${this.midiState.straight ? 1 : 0}`,
+          `dirty=${this.dirty ? 1 : 0}`,
+          "status_end",
+        ];
+        return lines.join("\n");
       }
 
       case "/show": {
@@ -1018,7 +1052,10 @@ export class VirtualHaliKeyPro {
           wordWpm = resW.value === resC.value ? null : resW.value;
         }
         s.wpm = resC.value;
-        if (supportedSettings.has("wordWpm")) s.wordWpm = wordWpm;
+        if (supportedSettings.has("wordWpm")) {
+          s.wordWpm = wordWpm;
+          this._farnsworthRatio = wordWpm !== null ? wordWpm / resC.value : null;
+        }
         this.knobControlsSpeed = false;
         this._markDirty(now);
         this._emit("config");
@@ -1119,11 +1156,16 @@ export class VirtualHaliKeyPro {
         else if (body.length >= 2 && ((body.startsWith('"') && body.endsWith('"')) || (body.startsWith("'") && body.endsWith("'")))) {
           body = body.slice(1, -1);
         }
+        let warning = "";
+        if (body.length > MESSAGE_MAX_LENGTH) {
+          body = body.slice(0, MESSAGE_MAX_LENGTH);
+          warning = `WARNING: message truncated to ${MESSAGE_MAX_LENGTH} characters\n`;
+        }
         this.config.messages[slot] = body;
         this.msgLedFlash[slot] = { color: "red", until: now + 3000 };
         this._markDirty(now);
         this._emit("config");
-        return body ? `Msg ${slot} set: ${body}` : `Msg ${slot} cleared.`;
+        return warning + (body ? `Msg ${slot} set: ${body}` : `Msg ${slot} cleared.`);
       }
 
       case "/sendmsg": {

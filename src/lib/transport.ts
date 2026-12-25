@@ -52,13 +52,12 @@ export async function getAuthorizedHaliKeyPorts() {
 }
 
 const ERROR_PATTERNS = [
-  /^\s*error\b/im,
-  /\bunknown command\b/i,
-  /\binvalid\b/i,
-  /\bout of range\b/i,
-  /\bmust be\b/i,
-  /^\s*usage\s*:/im,
+  /^\s*error\b/i,
+  /^\s*usage\s*:/i,
+  /^\s*(?:unknown command|invalid|value out of range)\b/i,
 ];
+
+const NON_ERROR_PREFIX = /^\s*(?:warning|debug|msg\s+\d+\s+set|message\s+\d+)\s*:/i;
 
 export function detectCommandError(response) {
   const text = String(response ?? "").trim();
@@ -66,11 +65,23 @@ export function detectCommandError(response) {
   for (const line of text.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed) continue;
+    if (NON_ERROR_PREFIX.test(trimmed)) continue;
     if (ERROR_PATTERNS.some((re) => re.test(trimmed))) {
       return trimmed;
     }
   }
   return null;
+}
+
+export function extractCommandWarnings(response) {
+  const text = String(response ?? "").trim();
+  if (!text) return [];
+  const out = [];
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (/^warning\s*:/i.test(trimmed)) out.push(trimmed);
+  }
+  return out;
 }
 
 export class CommandApplyError extends Error {
@@ -98,6 +109,7 @@ class BaseTransport {
   _disconnectListeners: any;
   _queue: any;
   _expectedDisconnectReason: any;
+  _didEmitDisconnect: boolean;
 
   constructor(kind) {
     this.kind = kind;
@@ -108,6 +120,7 @@ class BaseTransport {
     this._disconnectListeners = new Set();
     this._queue = Promise.resolve();
     this._expectedDisconnectReason = null;
+    this._didEmitDisconnect = false;
   }
 
   onLog(fn) {
@@ -129,6 +142,8 @@ class BaseTransport {
   }
 
   _emitDisconnect(reason = "") {
+    if (this._didEmitDisconnect) return;
+    this._didEmitDisconnect = true;
     this.connected = false;
     const effectiveReason = this._expectedDisconnectReason || reason;
     this._expectedDisconnectReason = null;
@@ -152,14 +167,27 @@ class BaseTransport {
     const preliminaryShow = parseShowText(rawShow, { usbPid: this.usbPid });
 
     let rawDump = "";
-    let parsedDump = null;
+    let preliminaryDump = null;
     if (!preliminaryShow.legacyFirmware) {
       rawDump = await this.sendCommand("/dump", { idleMs: 240, maxWaitMs: 2500 });
-      parsedDump = parseDumpText(rawDump);
+      preliminaryDump = parseDumpText(rawDump, { deviceId: preliminaryShow.deviceModel || null });
     }
 
-    const showInfo = parseShowText(rawShow, { usbPid: this.usbPid, dumpParsed: parsedDump });
-    const deviceModel = showInfo.deviceModel || parsedDump?.inferredDevice || "pro";
+    const showInfo = parseShowText(rawShow, { usbPid: this.usbPid, dumpParsed: preliminaryDump });
+    const hasPositiveIdentity = Boolean(
+      showInfo.legacyFirmware ||
+      showInfo.firmware ||
+      showInfo.deviceModel ||
+      preliminaryDump?.inferredDevice ||
+      (preliminaryDump?.recognizedCount || 0) > 0,
+    );
+    if (!hasPositiveIdentity) {
+      throw new Error(
+        "The selected serial port did not respond like a HaliKey (/show and /dump returned no recognized data). Check that you selected the right USB port.",
+      );
+    }
+
+    const deviceModel = showInfo.deviceModel || preliminaryDump?.inferredDevice || "pro";
     const firmwareVersion = showInfo.firmware || null;
 
     if (typeof this.updateLabelForModel === "function") {
@@ -173,6 +201,11 @@ class BaseTransport {
       });
     }
     const releaseSchema = releaseEntry?.schema || null;
+
+    // Re-parse /dump with the resolved deviceModel + releaseSchema so release-specific overrides are honored
+    const parsedDump = !showInfo.legacyFirmware
+      ? parseDumpText(rawDump, { deviceId: deviceModel, releaseSchema })
+      : null;
 
     let config;
     if (showInfo.legacyFirmware) {
@@ -200,6 +233,7 @@ class BaseTransport {
 
   async applyCommands(commands, { save = true, onProgress = null, releaseRegistry = null } = {}) {
     const results = [];
+    const deviceWarnings = [];
     const total = commands.length + (save ? 1 : 0);
 
     for (let i = 0; i < commands.length; i++) {
@@ -207,6 +241,9 @@ class BaseTransport {
       if (onProgress) onProgress({ index: i, total, command: cmd });
       const response = await this.sendCommand(cmd, { idleMs: 140, maxWaitMs: 1500 });
       results.push({ command: cmd, response });
+      for (const w of extractCommandWarnings(response)) {
+        deviceWarnings.push(`${cmd}: ${w}`);
+      }
       const errLine = detectCommandError(response);
       if (errLine) {
         this._emitLog("sys", `Stopped before /save — device rejected "${cmd}": ${errLine}`);
@@ -221,6 +258,9 @@ class BaseTransport {
       if (onProgress) onProgress({ index: commands.length, total, command: "/save" });
       const response = await this.sendCommand("/save", { idleMs: 180, maxWaitMs: 1800 });
       results.push({ command: "/save", response });
+      for (const w of extractCommandWarnings(response)) {
+        deviceWarnings.push(`/save: ${w}`);
+      }
       const errLine = detectCommandError(response);
       if (errLine) {
         throw new CommandApplyError(
@@ -231,7 +271,7 @@ class BaseTransport {
     }
 
     const readback = await this.readDeviceState(releaseRegistry);
-    return { results, readback };
+    return { results, readback, deviceWarnings };
   }
 }
 
@@ -277,23 +317,29 @@ export class WebSerialTransport extends BaseTransport {
         };
     const port = existingPort || await navigator.serial.requestPort(options);
     await port.open({ baudRate: 115200 });
+    this._didEmitDisconnect = false;
     this.port = port;
     this.connected = true;
-    const info = port.getInfo ? port.getInfo() : {};
-    this.usbVid = info.usbVendorId || null;
-    this.usbPid = info.usbProductId || null;
-    this._usbTag = this.usbVid && this.usbPid
-      ? `0x${this.usbVid.toString(16).toUpperCase()}:0x${this.usbPid.toString(16).toUpperCase()}`
-      : "";
-    this.label = this._usbTag ? `HaliKey USB (${this._usbTag})` : "HaliKey (USB Serial)";
+    try {
+      const info = port.getInfo ? port.getInfo() : {};
+      this.usbVid = info.usbVendorId || null;
+      this.usbPid = info.usbProductId || null;
+      this._usbTag = this.usbVid && this.usbPid
+        ? `0x${this.usbVid.toString(16).toUpperCase()}:0x${this.usbPid.toString(16).toUpperCase()}`
+        : "";
+      this.label = this._usbTag ? `HaliKey USB (${this._usbTag})` : "HaliKey (USB Serial)";
 
-    this.writer = port.writable.getWriter();
-    this.reader = port.readable.getReader();
-    port.addEventListener?.("disconnect", this._onPortDisconnect);
-    this._readLoopPromise = this._readLoop();
-    this._emitLog("sys", `Connected to ${this.label}`);
-    await sleep(120);
-    this._rxBuffer = "";
+      this.writer = port.writable.getWriter();
+      this.reader = port.readable.getReader();
+      port.addEventListener?.("disconnect", this._onPortDisconnect);
+      this._readLoopPromise = this._readLoop();
+      this._emitLog("sys", `Connected to ${this.label}`);
+      await sleep(120);
+      this._rxBuffer = "";
+    } catch (err) {
+      await this._cleanup();
+      throw err;
+    }
   }
 
   updateLabelForModel(deviceModel, deviceId = null) {
@@ -316,12 +362,16 @@ export class WebSerialTransport extends BaseTransport {
 
     if (useCommand && this.connected && this.writer) {
       onLog?.("Sending /bootsel command to enter bootloader mode…");
-      try {
-        await this.writer.write(this.encoder.encode("/bootsel\r\n"));
-        await sleep(150);
-      } catch {
-        // Expected if board resets immediately
-      }
+      await this._enqueue(async () => {
+        try {
+          if (this.writer) {
+            await this.writer.write(this.encoder.encode("/bootsel\r\n"));
+            await sleep(150);
+          }
+        } catch {
+          // Expected if board resets immediately
+        }
+      });
       await this._cleanup();
       this._emitDisconnect("Rebooted to BOOTSEL via /bootsel.");
       return;
@@ -332,6 +382,7 @@ export class WebSerialTransport extends BaseTransport {
     await this._cleanup();
     this.port = null;
 
+    let touchErr = null;
     try {
       onLog?.("Opening port at 1200 bps…");
       await port.open({ baudRate: 1200 });
@@ -353,10 +404,11 @@ export class WebSerialTransport extends BaseTransport {
       if (msg.includes("lost") || msg.includes("disconnected") || msg.includes("pipe") || msg.includes("transfer") || msg.includes("timed out")) {
         onLog?.("Serial port disconnected during 1200-bps touch (good sign — board is rebooting into BOOTSEL).");
       } else {
-        throw err;
+        touchErr = err;
       }
     }
-    this._emitDisconnect("Sent 1200-bps touch to enter BOOTSEL mode.");
+    this._emitDisconnect(touchErr ? "Disconnected while attempting BOOTSEL touch." : "Sent 1200-bps touch to enter BOOTSEL mode.");
+    if (touchErr) throw touchErr;
   }
 
   async _readLoop() {
@@ -385,8 +437,9 @@ export class WebSerialTransport extends BaseTransport {
       await this.writer.write(this.encoder.encode(clean + "\r\n"));
 
       const start = performance.now();
-      while (performance.now() - start < maxWaitMs) {
+      while (this.connected && performance.now() - start < maxWaitMs) {
         await sleep(25);
+        if (!this.connected) break;
         if (this._lastRxAt > 0 && performance.now() - this._lastRxAt >= idleMs) {
           break;
         }
@@ -426,6 +479,7 @@ export class VirtualTransport extends BaseTransport {
   }
 
   async connect() {
+    this._didEmitDisconnect = false;
     this.connected = true;
     const profile = getDeviceProfile(this.device.deviceModel);
     this.usbPid = profile.usbPid;
