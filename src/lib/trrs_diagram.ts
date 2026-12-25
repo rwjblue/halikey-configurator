@@ -132,7 +132,11 @@ function drawSerialTrsDiagram(doc) {
   return svg;
 }
 
-export function renderTrrsDiagrams(container, effectiveMappings, { deviceModel = "pro", pttTipOn = true } = {}) {
+export function renderTrrsDiagrams(
+  container,
+  effectiveMappings,
+  { deviceModel = "pro", pttTipOn = true, onlySocket = null }: { deviceModel?: string; pttTipOn?: boolean; onlySocket?: "paddle" | "ptt" | null } = {},
+) {
   const doc = container.ownerDocument;
   container.textContent = "";
   const wrap = doc.createElement("div");
@@ -140,10 +144,12 @@ export function renderTrrsDiagrams(container, effectiveMappings, { deviceModel =
   wrap.style.gap = "10px";
 
   if (deviceModel === "pro") {
-    wrap.append(
-      drawTrrsSocketDiagram(doc, "Paddles Socket (Front)", effectiveMappings, "paddle"),
-      drawTrrsSocketDiagram(doc, "PTT Socket (Back)", effectiveMappings, "ptt"),
-    );
+    if (!onlySocket || onlySocket === "paddle") {
+      wrap.append(drawTrrsSocketDiagram(doc, "Paddles Socket (Front)", effectiveMappings, "paddle"));
+    }
+    if (!onlySocket || onlySocket === "ptt") {
+      wrap.append(drawTrrsSocketDiagram(doc, "PTT Socket (Back)", effectiveMappings, "ptt"));
+    }
   } else if (deviceModel === "midi-plus") {
     wrap.append(
       drawTrrsSocketDiagram(doc, "3.5mm TRRS Socket (HaliKey MIDI+)", effectiveMappings, "paddle"),

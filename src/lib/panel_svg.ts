@@ -84,6 +84,8 @@ function buildProPanel(doc, container, { mode, onSelect, onButtonPress }) {
   topSvg.append(el(doc, "text", { x: 263, y: 150, fill: "#e2e8f0", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Menu: Hold 1+4"));
 
   const msgArrows = ["←", "↓", "↑", "→"];
+  const buttonGroups: Record<string, any> = {};
+  const buttonSubLabels: Record<string, any> = {};
   for (let i = 0; i < 4; i++) {
     const slot = String(i + 1);
     const inputId = `button-${slot}`;
@@ -93,8 +95,11 @@ function buildProPanel(doc, container, { mode, onSelect, onButtonPress }) {
     g.append(el(doc, "circle", { cx, cy, r: 17.5, fill: "#0e1522", stroke: "#38465d", "stroke-width": 1.2 }));
     const cap = el(doc, "circle", { cx, cy, r: 14, fill: "#4fc3f7", stroke: "#9be3ff", "stroke-width": 1.4 });
     g.append(cap);
-    g.append(el(doc, "text", { x: cx, y: 204, fill: "#e2e8f0", "font-size": 11, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 600 }, `Msg ${slot}`));
-    g.append(el(doc, "text", { x: cx, y: 218, fill: "#cbd5e1", "font-size": 12.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, msgArrows[i]));
+    const titleTxt = el(doc, "text", { x: cx, y: 204, fill: "#e2e8f0", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 600 }, `Msg ${slot}`);
+    const arrowTxt = el(doc, "text", { x: cx, y: 217, fill: "#94a3b8", "font-size": 11, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, msgArrows[i]);
+    g.append(titleTxt, arrowTxt);
+    buttonGroups[slot] = g;
+    buttonSubLabels[slot] = titleTxt;
 
     if (mode === "simulator") {
       g.addEventListener("pointerdown", (e) => { e.preventDefault(); cap.setAttribute("fill", "#93e5ff"); onButtonPress?.(inputId, true); });
@@ -134,36 +139,55 @@ function buildProPanel(doc, container, { mode, onSelect, onButtonPress }) {
   }
 
   const knobPointers = {};
+  const knobTitleTexts: Record<string, any> = {};
+  const knobSubTexts: Record<string, any> = {};
+  const knobGroups: Record<string, any> = {};
   for (const k of [{ id: "usb-knob", label: "USB", cx: 56, cy: 70 }, { id: "morse-knob", label: "Morse", cx: 122, cy: 70 }, { id: "speed-knob", label: "Speed", cx: 286, cy: 70 }]) {
     const g = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": `${k.label} knob` });
-    g.append(el(doc, "text", { x: k.cx, y: 34, fill: "#f1f5f9", "font-size": 12.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, k.label));
+    const titleEl = el(doc, "text", { x: k.cx, y: 28, fill: "#f1f5f9", "font-size": 12, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, k.label);
+    const subEl = el(doc, "text", { x: k.cx, y: 41, fill: "#7dd3fc", "font-size": 8.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 600 }, "");
+    g.append(titleEl, subEl);
     g.append(el(doc, "circle", { cx: k.cx, cy: k.cy, r: 21, fill: "#0c1017", stroke: "#52627b", "stroke-width": 1.5 }));
     g.append(el(doc, "circle", { cx: k.cx, cy: k.cy, r: 16, fill: "#232a36", stroke: "#697b96", "stroke-width": 1.2, "stroke-dasharray": "2 2" }));
     const ptr = el(doc, "line", { x1: k.cx, y1: k.cy, x2: k.cx, y2: k.cy - 13, stroke: "#4fc3f7", "stroke-width": 2.6, "stroke-linecap": "round" });
     g.append(ptr);
     bindSelect(g, () => onSelect?.(k.id));
     knobPointers[k.id] = { cx: k.cx, cy: k.cy, line: ptr };
+    knobTitleTexts[k.id] = titleEl;
+    knobSubTexts[k.id] = subEl;
+    knobGroups[k.id] = g;
     frontSvg.append(g);
   }
 
-  frontSvg.append(el(doc, "text", { x: 175, y: 66, fill: "#e2e8f0", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Msgs"));
-  frontSvg.append(el(doc, "text", { x: 204, y: 66, fill: "#e2e8f0", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Tx"));
+  const ledsGroup = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "Front status and message LEDs" });
+  ledsGroup.append(el(doc, "rect", { x: 151, y: 51, width: 64, height: 50, rx: 6, fill: "transparent" }));
+  ledsGroup.append(el(doc, "text", { x: 175, y: 64, fill: "#e2e8f0", "font-size": 10, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Msgs"));
+  ledsGroup.append(el(doc, "text", { x: 204, y: 64, fill: "#e2e8f0", "font-size": 10, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Tx"));
   const msgLedDots = {};
   for (let i = 0; i < 4; i++) {
     const slot = String(i + 1);
     const lx = 160 + i * 10;
     const dot = el(doc, "circle", { cx: lx, cy: 76, r: 3.4, fill: "#1f2735", stroke: "#475569", "stroke-width": 0.9 });
-    frontSvg.append(dot);
-    frontSvg.append(el(doc, "text", { x: lx, y: 90, fill: "#94a3b8", "font-size": 8.5, "font-family": "var(--font-mono)", "text-anchor": "middle" }, slot));
+    ledsGroup.append(dot);
+    ledsGroup.append(el(doc, "text", { x: lx, y: 89, fill: "#94a3b8", "font-size": 8.5, "font-family": "var(--font-mono)", "text-anchor": "middle" }, slot));
     msgLedDots[slot] = dot;
   }
   const txLedDot = el(doc, "circle", { cx: 204, cy: 76, r: 4.2, fill: "#1f2735", stroke: "#475569", "stroke-width": 1 });
-  frontSvg.append(txLedDot);
+  const ledReadout = el(doc, "text", { x: 184, y: 101, fill: "#7dd3fc", "font-size": 8, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 600 }, "");
+  ledsGroup.append(txLedDot, ledReadout);
+  bindSelect(ledsGroup, () => onSelect?.("leds"));
+  frontSvg.append(ledsGroup);
 
   const padJack = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "Paddles 3.5mm TRRS socket" });
-  padJack.append(el(doc, "text", { x: 235, y: 51, fill: "#f1f5f9", "font-size": 11.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Paddles"));
-  padJack.append(el(doc, "circle", { cx: 235, cy: 74, r: 12.5, fill: "#0c1017", stroke: "#64748b", "stroke-width": 2 }));
-  padJack.append(el(doc, "circle", { cx: 235, cy: 74, r: 6.5, fill: "#02050a" }));
+  padJack.append(el(doc, "text", { x: 235, y: 49, fill: "#f1f5f9", "font-size": 11, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "Paddles"));
+  padJack.append(el(doc, "circle", { cx: 235, cy: 72, r: 12.5, fill: "#0c1017", stroke: "#64748b", "stroke-width": 2 }));
+  padJack.append(el(doc, "circle", { cx: 235, cy: 72, r: 6.5, fill: "#02050a" }));
+  const padHazardBadge = el(doc, "g", { visibility: "hidden" });
+  padHazardBadge.append(el(doc, "circle", { cx: 247, cy: 61, r: 6, fill: "#f59e0b" }));
+  padHazardBadge.append(el(doc, "text", { x: 247, y: 64.5, fill: "#05080f", "font-size": 9, "font-family": "var(--font-mono)", "font-weight": 800, "text-anchor": "middle" }, "!"));
+  padJack.append(padHazardBadge);
+  const padSubLabel = el(doc, "text", { x: 235, y: 98, fill: "#7dd3fc", "font-size": 8, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "");
+  padJack.append(padSubLabel);
   bindSelect(padJack, () => onSelect?.("paddle-tip"));
   frontSvg.append(padJack);
   frontBox.append(frontSvg);
@@ -207,9 +231,15 @@ function buildProPanel(doc, container, { mode, onSelect, onButtonPress }) {
   backSvg.append(usbG);
 
   const pttJack = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "PTT 3.5mm TRRS socket" });
-  pttJack.append(el(doc, "text", { x: 290, y: 54, fill: "#f1f5f9", "font-size": 11.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "PTT"));
-  pttJack.append(el(doc, "circle", { cx: 290, cy: 74, r: 12.5, fill: "#0c1017", stroke: "#64748b", "stroke-width": 2 }));
-  pttJack.append(el(doc, "circle", { cx: 290, cy: 74, r: 6.5, fill: "#02050a" }));
+  pttJack.append(el(doc, "text", { x: 290, y: 49, fill: "#f1f5f9", "font-size": 11, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "PTT"));
+  pttJack.append(el(doc, "circle", { cx: 290, cy: 72, r: 12.5, fill: "#0c1017", stroke: "#64748b", "stroke-width": 2 }));
+  pttJack.append(el(doc, "circle", { cx: 290, cy: 72, r: 6.5, fill: "#02050a" }));
+  const pttHazardBadge = el(doc, "g", { visibility: "hidden" });
+  pttHazardBadge.append(el(doc, "circle", { cx: 302, cy: 61, r: 6, fill: "#f59e0b" }));
+  pttHazardBadge.append(el(doc, "text", { x: 302, y: 64.5, fill: "#05080f", "font-size": 9, "font-family": "var(--font-mono)", "font-weight": 800, "text-anchor": "middle" }, "!"));
+  pttJack.append(pttHazardBadge);
+  const pttSubLabel = el(doc, "text", { x: 290, y: 98, fill: "#7dd3fc", "font-size": 8, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "");
+  pttJack.append(pttSubLabel);
   bindSelect(pttJack, () => onSelect?.("ptt-tip"));
   backSvg.append(pttJack);
   backBox.append(backSvg);
@@ -220,7 +250,7 @@ function buildProPanel(doc, container, { mode, onSelect, onButtonPress }) {
   container.append(root);
 
   return {
-    update({ oled, leds, knobs }) {
+    update({ oled, leds, knobs, annotations }: any = {}) {
       if (oled) {
         oledTopLeft.textContent = oled.topLeft ?? "HaliKey Pro";
         oledBottomLeft.textContent = oled.bottomLeft ?? "Iambic B";
@@ -247,6 +277,46 @@ function buildProPanel(doc, container, { mode, onSelect, onButtonPress }) {
           const rad = ((angleDeg - 90) * Math.PI) / 180;
           info.line.setAttribute("x2", (info.cx + Math.cos(rad) * 13).toFixed(1));
           info.line.setAttribute("y2", (info.cy + Math.sin(rad) * 13).toFixed(1));
+        }
+      }
+      if (annotations) {
+        if (annotations.buttons) {
+          for (const slot of ["1", "2", "3", "4"]) {
+            if (buttonSubLabels[slot] && annotations.buttons[slot] !== undefined) {
+              buttonSubLabels[slot].textContent = annotations.buttons[slot];
+            }
+          }
+        }
+        if (annotations.knobs) {
+          for (const id of ["usb-knob", "morse-knob", "speed-knob"]) {
+            if (knobSubTexts[id] && annotations.knobs[id] !== undefined) {
+              knobSubTexts[id].textContent = annotations.knobs[id];
+            }
+          }
+        }
+        if (annotations.ledLabel !== undefined) {
+          ledReadout.textContent = annotations.ledLabel;
+        }
+        if (annotations.jacks) {
+          if (annotations.jacks.paddle !== undefined) padSubLabel.textContent = annotations.jacks.paddle;
+          if (annotations.jacks.ptt !== undefined) pttSubLabel.textContent = annotations.jacks.ptt;
+          padHazardBadge.setAttribute("visibility", annotations.jacks.paddleHazard ? "visible" : "hidden");
+          pttHazardBadge.setAttribute("visibility", annotations.jacks.pttHazard ? "visible" : "hidden");
+        }
+        if (annotations.changedZones instanceof Set) {
+          const z = annotations.changedZones;
+          oledGroup.classList.toggle("hk-has-diff", z.has("keyer"));
+          ctiaG.classList.toggle("hk-has-diff", z.has("audio"));
+          padJack.classList.toggle("hk-has-diff", z.has("paddle"));
+          pttJack.classList.toggle("hk-has-diff", z.has("ptt"));
+          ohisG.classList.toggle("hk-has-diff", z.has("ohis"));
+          ledsGroup.classList.toggle("hk-has-diff", z.has("leds"));
+          for (const slot of ["1", "2", "3", "4"]) {
+            buttonGroups[slot].classList.toggle("hk-has-diff", z.has(`button-${slot}`) || z.has(`msg-${slot}`));
+          }
+          for (const id of ["usb-knob", "morse-knob", "speed-knob"]) {
+            knobGroups[id].classList.toggle("hk-has-diff", z.has(id));
+          }
         }
       }
     },
@@ -313,8 +383,9 @@ function buildMidiDonglePanel(doc, container, { deviceModel, onSelect }) {
   const ledRing = el(doc, "circle", { cx: 360, cy: 64, r: 7.5, fill: "#0c1018", stroke: "#475569", "stroke-width": 1.3 });
   const ledDot = el(doc, "circle", { cx: 360, cy: 64, r: 5, fill: "#1f2735" });
   ledG.append(ledHalo, ledRing, ledDot);
-  ledG.append(el(doc, "text", { x: 360, y: 82, fill: "#94a3b8", "font-size": 8, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "LED"));
-  bindSelect(ledG, () => onSelect?.("device"));
+  const ledLabelText = el(doc, "text", { x: 360, y: 82, fill: "#94a3b8", "font-size": 8, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "LED");
+  ledG.append(ledLabelText);
+  bindSelect(ledG, () => onSelect?.("leds"));
   svg.append(ledG);
 
   // LED color legend along bottom
@@ -326,15 +397,19 @@ function buildMidiDonglePanel(doc, container, { deviceModel, onSelect }) {
   container.append(root);
 
   return {
-    update({ leds }) {
-      if (!leds) return;
-      const hex = ledColorHex(leds.status);
-      const isOff = !leds.status || leds.status === "off";
-      const op = isOff ? 1 : Math.max(0.35, leds.brightness);
-      ledDot.setAttribute("fill", hex);
-      ledDot.setAttribute("fill-opacity", String(op));
-      ledHalo.setAttribute("fill", isOff ? "#1f2735" : hex);
-      ledHalo.setAttribute("fill-opacity", isOff ? "0" : String(0.32 * op));
+    update({ leds, annotations }: any = {}) {
+      if (leds) {
+        const hex = ledColorHex(leds.status);
+        const isOff = !leds.status || leds.status === "off";
+        const op = isOff ? 1 : Math.max(0.35, leds.brightness);
+        ledDot.setAttribute("fill", hex);
+        ledDot.setAttribute("fill-opacity", String(op));
+        ledHalo.setAttribute("fill", isOff ? "#1f2735" : hex);
+        ledHalo.setAttribute("fill-opacity", isOff ? "0" : String(0.32 * op));
+      }
+      if (annotations?.ledLabel !== undefined) {
+        ledLabelText.textContent = annotations.ledLabel;
+      }
     },
   };
 }

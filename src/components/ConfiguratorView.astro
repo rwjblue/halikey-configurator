@@ -149,13 +149,19 @@ const site = getBuildSiteConfig();
   <SerialReference />
 
   <div id="configurable-device-sections" class="view-section">
-    <section class="card preset-card" aria-labelledby="preset-heading">
+    <section class="card preset-card preset-card-compact" aria-labelledby="preset-heading">
       <div class="row spread">
-        <div>
-          <h2 id="preset-heading">Preset Workspace</h2>
-          <p class="small muted" id="preset-scope-note"></p>
+        <div class="row">
+          <h2 id="preset-heading">Presets</h2>
+          <span class="badge badge-accent" id="draft-badge">Ready</span>
         </div>
-        <span class="badge badge-accent" id="draft-badge">Ready</span>
+        <div class="row">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-preset-save">Save locally</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-preset-copy-dump"><span>Copy <code>/dump</code></span></button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-preset-export-dump"><span>Export <code>/dump</code></span></button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-preset-import-dump"><span>Import <code>/dump</code>…</span></button>
+          <input type="file" id="file-preset-dump" accept=".txt,.dump,.halikey,.json,text/plain,application/json" hidden />
+        </div>
       </div>
 
       <div class="preset-grid-top">
@@ -169,156 +175,39 @@ const site = getBuildSiteConfig();
         </div>
       </div>
 
-      <div class="row">
-        <button type="button" class="btn btn-primary" id="btn-preset-save">Save locally</button>
-        <button type="button" class="btn btn-secondary" id="btn-preset-copy-dump"><span>Copy <code>/dump</code></span></button>
-        <button type="button" class="btn btn-secondary" id="btn-preset-export-dump"><span>Export <code>/dump</code> (.txt)</span></button>
-        <button type="button" class="btn btn-ghost" id="btn-preset-import-dump"><span>Import <code>/dump</code>…</span></button>
-        <input type="file" id="file-preset-dump" accept=".txt,.dump,.halikey,.json,text/plain,application/json" hidden />
-      </div>
-
       <div class="row preset-loaders">
         <div class="inline-group">
           <label for="select-builtin">Starter presets</label>
-          <select id="select-builtin" class="select"></select>
-          <button type="button" class="btn btn-secondary" id="btn-load-builtin">Load</button>
+          <select id="select-builtin" class="select select-compact"></select>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-load-builtin">Load</button>
         </div>
         <div class="inline-group">
           <label for="select-saved">Saved in browser</label>
-          <select id="select-saved" class="select"></select>
-          <button type="button" class="btn btn-secondary" id="btn-open-saved" disabled>Open</button>
-          <button type="button" class="btn btn-ghost" id="btn-delete-saved" disabled>Delete</button>
+          <select id="select-saved" class="select select-compact"></select>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-saved" disabled>Open</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-delete-saved" disabled>Delete</button>
         </div>
-        <button type="button" class="btn btn-ghost" id="btn-preset-empty">New blank (partial)</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-preset-empty">New blank (partial)</button>
         <label class="inline-check small" title="Show per-item Include / Leave alone checkboxes to author partial presets that only change specific settings">
           <input type="checkbox" id="chk-partial-preset-mode" />
           Partial preset checkboxes
         </label>
       </div>
 
+      <p class="small muted" id="preset-scope-note" style="margin: 0;"></p>
       <p id="preset-status" class="status-msg" role="status"></p>
       <p id="preset-error" class="error-msg" role="alert"></p>
     </section>
 
     <div id="config-warnings" class="warnings-stack" aria-live="polite"></div>
 
-    <section class="card hardware-preview-card" aria-labelledby="hw-preview-heading">
-      <div class="row spread">
-        <div>
-          <h2 id="hw-preview-heading">HaliKey Pro v3.0 Layout</h2>
-          <p class="small muted" id="hw-preview-sub">Click any control, jack, or LED to jump to its configuration below.</p>
-        </div>
-        <div class="row">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-try-in-sim">Load draft into Simulator →</button>
-        </div>
+    <div id="config-workspace-mount" class="view-section"></div>
+
+    <section class="card config-section" id="sec-device-tools" aria-labelledby="sec-device-tools-h">
+      <div>
+        <h2 id="sec-device-tools-h">Device Identity &amp; Firmware Maintenance</h2>
+        <p class="small muted">USB serial suffix, hardware reboot/reset, and unified UF2 firmware updater.</p>
       </div>
-      <div id="config-panel-mount" class="panel-mount"></div>
-    </section>
-
-    <nav class="section-nav" aria-label="Configuration categories">
-      <a href="#sec-mapping" class="pill-link" id="nav-pill-mapping">1. Input Mapping</a>
-      <a href="#sec-keyer" class="pill-link" id="nav-pill-keyer">2. Keyer &amp; Timing</a>
-      <a href="#sec-audio" class="pill-link" id="nav-pill-audio">3. Audio &amp; Side-Tone</a>
-      <a href="#sec-ptt" class="pill-link" id="nav-pill-ptt">4. PTT &amp; Break-In</a>
-      <a href="#sec-messages" class="pill-link" id="nav-pill-messages">5. CW Messages</a>
-      <a href="#sec-device" class="pill-link" id="nav-pill-device">6. Device &amp; Firmware</a>
-    </nav>
-
-    <section class="card config-section" id="sec-mapping" aria-labelledby="sec-mapping-h">
-      <div class="row spread">
-        <div>
-          <h2 id="sec-mapping-h">Input &amp; Knob Mapping (<code>/map</code>)</h2>
-          <p class="small muted" id="sec-mapping-desc">
-            Remap inputs to any action. Unchecked items stay omitted from partial presets ("leave alone" on device).
-          </p>
-        </div>
-        <div class="row">
-          <button type="button" class="btn btn-ghost btn-sm partial-bulk-btn" id="btn-map-include-all">Include all</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-map-reset-defaults">Reset defaults</button>
-        </div>
-      </div>
-
-      <div class="mapping-layout">
-        <div class="mapping-tables">
-          <h3 id="mapping-jacks-title">3.5mm Sockets</h3>
-          <div id="mapping-jacks-grid" class="mapping-grid"></div>
-          <div id="mapping-buttons-wrap">
-            <h3>Top Message Buttons</h3>
-            <div id="mapping-buttons-grid" class="mapping-grid"></div>
-          </div>
-          <details class="knob-map-details" id="mapping-knobs-wrap">
-            <summary>Front Panel Rotary Knobs (advanced)</summary>
-            <div id="mapping-knobs-grid" class="mapping-grid"></div>
-          </details>
-        </div>
-
-        <aside class="trrs-helper" aria-label="3.5mm Wiring Diagram">
-          <h3 id="wiring-guide-title">Live 3.5mm TRRS Wiring Guide</h3>
-          <p class="small muted" id="wiring-guide-desc">Updates automatically from your mappings.</p>
-          <div id="trrs-diagram-mount"></div>
-        </aside>
-      </div>
-    </section>
-
-    <section class="card config-section" id="sec-keyer" aria-labelledby="sec-keyer-h">
-      <div class="row spread">
-        <div>
-          <h2 id="sec-keyer-h">Keyer &amp; Timing</h2>
-          <p class="small muted" id="sec-keyer-desc">Keyer mode, speeds, weights, debounce, and MoMIDI timing.</p>
-        </div>
-        <button type="button" class="btn btn-ghost btn-sm partial-bulk-btn" id="btn-include-keyer" data-include-cat="keyer">Include all Keyer</button>
-      </div>
-      <div id="settings-keyer" class="settings-grid"></div>
-    </section>
-
-    <section class="card config-section" id="sec-audio" aria-labelledby="sec-audio-h">
-      <div class="row spread">
-        <div>
-          <h2 id="sec-audio-h">Audio &amp; Side-Tone</h2>
-          <p class="small muted">Hardware ~2ms side-tone frequency, rise/fall edge shaping, and USB/Morse volume knob mixing behavior.</p>
-        </div>
-        <div class="row">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-tone-beep">Test side-tone beep</button>
-          <button type="button" class="btn btn-ghost btn-sm partial-bulk-btn" data-include-cat="audio">Include all Audio</button>
-        </div>
-      </div>
-      <div id="settings-audio" class="settings-grid"></div>
-    </section>
-
-    <section class="card config-section" id="sec-ptt" aria-labelledby="sec-ptt-h">
-      <div class="row spread">
-        <div>
-          <h2 id="sec-ptt-h">Automatic PTT &amp; Break-In</h2>
-          <p class="small muted" id="sec-ptt-desc">Assert MIDI Note 31 automatically with lead delay and hang time.</p>
-        </div>
-        <button type="button" class="btn btn-ghost btn-sm partial-bulk-btn" data-include-cat="ptt">Include all PTT</button>
-      </div>
-      <div id="settings-ptt" class="settings-grid"></div>
-    </section>
-
-    <section class="card config-section" id="sec-messages" aria-labelledby="sec-messages-h">
-      <div class="row spread">
-        <div>
-          <h2 id="sec-messages-h">Programmable CW Messages (<code>/msg 1–4</code>)</h2>
-          <p class="small muted" id="sec-messages-desc">
-            Wrap prosigns in angle brackets to run characters together (e.g. <code>&lt;sk&gt;</code>, <code>&lt;ar&gt;</code>, <code>&lt;hh&gt;</code>).
-            Preview timing and audio right in your browser, or trigger on connected hardware.
-          </p>
-        </div>
-        <button type="button" class="btn btn-ghost btn-sm partial-bulk-btn" id="btn-msg-include-all">Include all Messages</button>
-      </div>
-      <div id="messages-editor" class="messages-stack"></div>
-    </section>
-
-    <section class="card config-section" id="sec-device" aria-labelledby="sec-device-h">
-      <div class="row spread">
-        <div>
-          <h2 id="sec-device-h">Device, LEDs &amp; Maintenance</h2>
-          <p class="small muted">Status LED settings, device identity, and unified firmware updater.</p>
-        </div>
-        <button type="button" class="btn btn-ghost btn-sm partial-bulk-btn" data-include-cat="device">Include all Device</button>
-      </div>
-      <div id="settings-device" class="settings-grid"></div>
 
       <div class="device-tools-grid">
         <div class="subcard">

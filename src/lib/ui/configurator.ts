@@ -4,10 +4,6 @@
  */
 
 import {
-  DIGITAL_ACTIONS,
-  KEYER_MODES,
-  KNOB_ACTIONS,
-  KNOB_INPUT_IDS,
   MESSAGE_SLOTS,
   PRESET_MAX_BYTES,
   collectConfigWarnings,
@@ -37,10 +33,10 @@ import {
   getAuthorizedHaliKeyPorts,
   isWebSerialSupported,
 } from "../transport.ts";
+import { createConfigViewContext } from "./config_context.ts";
 import { initFlasherModal } from "./flasher_modal.ts";
-import { renderMappingGrid as renderMappingGridView } from "./mapping_grid.ts";
-import { renderMessagesEditor } from "./messages_editor.ts";
-import { renderCategorySettings as renderCategorySettingsView } from "./settings_form.ts";
+import { mountMidiLayout, type DeviceLayoutHandle } from "./layouts/midi_layout.ts";
+import { mountProLayout } from "./layouts/pro_layout.ts";
 import {
   deleteSavedPresetFromStorage,
   listSavedPresetsFromStorage,
@@ -111,10 +107,7 @@ export function initConfigurator({
   let rawDumpText = "";
   let parseWarnings = [];
   let busy = false;
-  let focusedInputId = null;
-
-  let mountedPanelDevice = null;
-  let panel = null;
+  let activeLayout: DeviceLayoutHandle | null = null;
   let serialPanelMounted = false;
 
   function saveCurrentDraftSlot() {
@@ -165,36 +158,33 @@ export function initConfigurator({
     return getDeviceMappingInputs(activeDeviceId(), activeReleaseSchema());
   }
 
-  function ensurePanel(deviceId) {
-    if (mountedPanelDevice === deviceId && panel) return;
-    mountedPanelDevice = deviceId;
-    panel = createHardwarePanel($("config-panel-mount"), {
-      deviceModel: deviceId,
-      mode: "configurator",
-      onSelect: (target) => {
-        if (target === "keyer") {
-          $("sec-keyer").scrollIntoView({ behavior: "smooth" });
-        } else if (target === "audio" && !$("sec-audio").hidden) {
-          $("sec-audio").scrollIntoView({ behavior: "smooth" });
-        } else if (target === "device") {
-          $("sec-device").scrollIntoView({ behavior: "smooth" });
-        } else if (target === "connection") {
-          $("connection-section").scrollIntoView({ behavior: "smooth" });
-        } else {
-          focusedInputId = target;
-          $("sec-mapping").scrollIntoView({ behavior: "smooth" });
-          if (KNOB_INPUT_IDS.includes(target)) {
-            const det = document.querySelector<HTMLDetailsElement>(".knob-map-details");
-            if (det) det.open = true;
-          }
-          render();
-          setTimeout(() => {
-            focusedInputId = null;
-            render();
-          }, 1800);
-        }
-      },
+  function ensureLayout(deviceId: string) {
+    if (activeLayout && activeLayout.deviceModel === deviceId) return activeLayout;
+    const mount = $("config-workspace-mount");
+    if (!mount) return null;
+    if (deviceId === "pro") {
+      activeLayout = mountProLayout(mount);
+    } else if (deviceId === "midi" || deviceId === "midi-plus") {
+      activeLayout = mountMidiLayout(mount, deviceId);
+    }
+    return activeLayout;
+  }
+
+  function loadDraftIntoSimulator() {
+    const devId = activeDeviceId();
+    if (virtualDevice.deviceModel !== devId) {
+      virtualDevice.setDeviceModel(devId, { now: performance.now() });
+    }
+    const eff = getEffectiveConfig();
+    const script = serializeDumpScript(eff, {
+      includeSave: true,
+      deviceId: devId,
+      releaseSchema: activeReleaseSchema(),
     });
+    for (const line of script.split("\n")) {
+      if (line.trim()) virtualDevice.execCommand(line.trim(), performance.now());
+    }
+    onSwitchView("simulator");
   }
 
   // WebSerial feature notice & authorized port 1-click reconnect check
@@ -422,80 +412,19 @@ export function initConfigurator({
       return;
     }
 
-    ensurePanel(profile.id);
+    ensureLayout(profile.id);
 
     $("config-page-heading").textContent = `${profile.name} Configurator`;
     $("config-page-intro-lead").textContent = profile.id === "pro"
-      ? "Plan input remappings, keyer timing, audio mixing, PTT break-in, and CW messages offline —"
+      ? "Configure your HaliKey Pro keyer, audio mix, jacks, top buttons, and messages —"
       : profile.id === "midi-plus"
-        ? "Plan 3.5mm TRRS input remappings (including CTIA headset splitter PTT), stored CW message timing, and PTT break-in offline —"
-        : "Plan 3.5mm TRS input remappings, /ptttip parallel PTT, stored CW message timing, and PTT break-in offline —";
+        ? "Configure your HaliKey MIDI+ 3.5mm TRRS jack, CTIA splitter PTT, Status LED, and stored CW messages —"
+        : "Configure your HaliKey MIDI 3.5mm TRS jack, /ptttip parallel PTT, Status LED, and stored CW messages —";
     $("config-page-intro-tail").innerHTML = "save presets locally, share native <code>/dump</code> scripts, or connect over USB Serial (Chrome/Edge) or to the built-in";
-    $("btn-include-keyer").textContent = profile.hasHardwareKeyer ? "Include all Keyer" : "Include all Timing";
     $("link-user-guide").href = profile.userGuideUrl;
     $("link-user-guide").textContent = profile.id === "pro" ? "Pro User Guide (PDF) ↗" : "MIDI User Guide (PDF) ↗";
     $("link-product-page").href = profile.productUrl;
     $("link-product-page").textContent = `${profile.shortName} Product Page ↗`;
-
-    if (profile.id === "pro") {
-      $("hw-preview-heading").textContent = "HaliKey Pro v3.0 Layout";
-      $("hw-preview-sub").textContent = "Click any control, jack, or LED to jump to its configuration below.";
-    } else if (profile.id === "midi-plus") {
-      $("hw-preview-heading").textContent = "HaliKey MIDI+ Layout";
-      $("hw-preview-sub").textContent = "3-input TRRS jack (Tip, Ring, Sleeve) + single RGB Status LED. Click any element to jump to its settings.";
-    } else {
-      $("hw-preview-heading").textContent = "HaliKey MIDI Layout";
-      $("hw-preview-sub").textContent = "2-input TRS jack (Tip, Ring + optional /ptttip) + single RGB Status LED. Click any element to jump to its settings.";
-    }
-
-    $("nav-pill-audio").hidden = !profile.hasAudio;
-    $("sec-audio").hidden = !profile.hasAudio;
-    $("nav-pill-keyer").textContent = profile.hasHardwareKeyer ? "2. Keyer & Timing" : "2. Message Timing";
-    $("nav-pill-ptt").textContent = profile.hasAudio ? "4. PTT & Break-In" : "3. PTT & Break-In";
-    $("nav-pill-messages").textContent = profile.hasAudio ? "5. CW Messages" : "4. CW Messages";
-    $("nav-pill-device").textContent = profile.hasAudio ? "6. Device & Firmware" : "5. Device & Firmware";
-
-    $("sec-mapping-h").innerHTML = profile.hasKnobs
-      ? "Input &amp; Knob Mapping (<code>/map</code>)"
-      : "3.5mm Input Mapping (<code>/map</code>)";
-    $("sec-mapping-desc").textContent = profile.hasKnobs
-      ? "Remap any 3.5mm contact, top message button, or front rotary knob. Unchecked items stay omitted from partial presets (\"leave alone\" on device)."
-      : profile.id === "midi-plus"
-        ? "Remap Tip, Ring, or Sleeve on the 3.5mm TRRS jack to paddles, straight key, PTT, or stored messages. Unchecked items stay omitted from partial presets."
-        : "Remap Tip or Ring on the 3.5mm TRS jack to paddles, straight key, PTT, or stored messages. Unchecked items stay omitted from partial presets.";
-
-    $("mapping-jacks-title").textContent = profile.id === "pro"
-      ? "3.5mm TRRS Sockets"
-      : profile.id === "midi-plus"
-        ? "3.5mm TRRS Socket (3 Inputs)"
-        : "3.5mm TRS Socket (2 Inputs)";
-    $("mapping-buttons-wrap").hidden = !profile.hasButtons;
-    $("mapping-knobs-wrap").hidden = !profile.hasKnobs;
-
-    $("wiring-guide-title").textContent = profile.id === "pro"
-      ? "Live 3.5mm TRRS Wiring Guide"
-      : profile.id === "midi-plus"
-        ? "Live TRRS & Headset Splitter Guide"
-        : "Live 3.5mm TRS Wiring Guide";
-    $("wiring-guide-desc").textContent = profile.id === "midi"
-      ? "Updates live from your Tip/Ring mappings and /ptttip setting."
-      : "Updates automatically from your mappings.";
-
-    $("sec-keyer-h").textContent = profile.hasHardwareKeyer ? "Keyer & Timing" : "Message Speed, Timing & Input";
-    $("sec-keyer-desc").textContent = profile.hasHardwareKeyer
-      ? "Keyer mode, speeds, weights, debounce, and MoMIDI timing."
-      : "Stored CW message speed & weights, paddle swap, debounce, and MoMIDI timing. Paddles send raw MIDI Notes 20 & 21 to your computer software keyer.";
-
-    $("sec-ptt-desc").textContent = profile.id === "midi"
-      ? "Configure /ptttip (parallel PTT switch on Tip) and automatic MIDI Note 31 PTT with stored CW messages."
-      : profile.hasHardwareKeyer
-        ? "Assert MIDI Note 31 automatically when keying or sending CW messages, with lead delay and hang time."
-        : "Assert MIDI Note 31 automatically when sending stored CW messages, with lead delay and hang time.";
-
-    $("sec-messages-desc").innerHTML = profile.hasAudio
-      ? "Wrap prosigns in angle brackets to run characters together (e.g. <code>&lt;sk&gt;</code>, <code>&lt;ar&gt;</code>, <code>&lt;hh&gt;</code>). Preview timing and audio in your browser, play locally via <code>/playmsg</code>, or transmit over MIDI via <code>/sendmsg</code>."
-      : "Wrap prosigns in angle brackets (e.g. <code>&lt;sk&gt;</code>, <code>&lt;ar&gt;</code>, <code>&lt;hh&gt;</code>). Stored messages send timed CW over MIDI Note 30 when triggered by <code>/sendmsg</code> or a mapped input.";
-
     $("btn-write-device").textContent = `Write to ${profile.shortName}`;
   }
 
@@ -527,94 +456,80 @@ export function initConfigurator({
     }
   }
 
-  function renderEnclosure(effective) {
-    const profile = activeProfile();
-    const s = effective.settings;
-
-    if (profile.id === "pro") {
-      const modeLabel = KEYER_MODES.find((m) => m.id === s.mode)?.oledLabel ?? s.mode;
-      const knobPos = (s.wpm - s.wpmmin) / Math.max(1, s.wpmmax - s.wpmmin);
-      const msgs = {};
-      for (const slot of MESSAGE_SLOTS) {
-        msgs[slot] = (effective.messages[slot] || "").trim() ? "blue" : "off";
-      }
-      panel.update({
-        oled: {
-          topLeft: "HaliKey Pro",
-          bottomLeft: modeLabel,
-          right: String(s.wpm),
-        },
-        leds: {
-          brightness: s.led ? s.ledbrightness / 100 : 0,
-          status: "off",
-          msgs,
-          ohisGreen: true,
-          ohisYellow: false,
-        },
-        knobs: {
-          "usb-knob": 0.72,
-          "morse-knob": 0.55,
-          "speed-knob": Math.max(0, Math.min(1, knobPos)),
-        },
-      });
-    } else {
-      panel.update({
-        leds: {
-          brightness: s.led ? (s.ledbrightness ?? 100) / 100 : 0,
-          status: s.led ? "blue" : "off",
-        },
-      });
-    }
-  }
-
-  function renderMappingGrid(container, inputs, actionsList, effective) {
-    renderMappingGridView(container, inputs, actionsList, effective, {
-      draft,
-      deviceConfig,
-      activeDeviceId: activeDeviceId(),
-      focusedInputId,
-      onInclude: includeMapping,
-      onOmit: omitMapping,
-    });
-  }
-
-  function renderCategorySettings(category, container, effective) {
-    renderCategorySettingsView(category, container, effective, {
+  function buildViewContext(effective) {
+    return createConfigViewContext({
       profile: activeProfile(),
+      releaseSchema: activeReleaseSchema(),
       settingDefs: activeSettingDefs(),
+      mappingInputs: activeMappingInputs(),
       draft,
+      effective,
       deviceConfig,
-      onInclude: includeSetting,
-      onOmit: omitSetting,
-    });
-  }
-
-  function renderMessages(effective) {
-    renderMessagesEditor($("messages-editor"), effective, {
-      profile: activeProfile(),
-      draft,
-      deviceConfig,
-      isLegacy: Boolean(transport?.connected && deviceShowInfo?.legacyFirmware),
+      deviceShowInfo,
+      partialMode,
       connected: Boolean(transport?.connected),
       busy,
+      isLegacy: Boolean(transport?.connected && deviceShowInfo?.legacyFirmware),
       audioEngine,
-      onInputEdit: (slot, value) => {
-        draft.messages[slot] = value;
+      setSetting: includeSetting,
+      setSettingsBatch: (patch, note = "") => {
+        for (const [k, v] of Object.entries(patch)) {
+          draft.settings[k] = k === "weights" && v ? { ...v } : v;
+        }
+        markDraftModified(note);
+      },
+      omitSetting,
+      setMapping: includeMapping,
+      setMappingsBatch: (patch, note = "") => {
+        for (const [k, v] of Object.entries(patch)) draft.mappings[k] = v;
+        markDraftModified(note);
+      },
+      omitMapping,
+      setMessage: (slot, text, { live = false } = {}) => {
+        draft.messages[slot] = text;
         draftDirty = true;
         draftOrigin = "edited";
         saveCurrentDraftSlot();
-        renderHeaderAndPresets();
-        renderDiffBar();
+        if (live) {
+          const eff = getEffectiveConfig();
+          renderHeaderAndPresets();
+          activeLayout?.update(buildViewContext(eff));
+          renderDiffBar();
+        } else {
+          render();
+        }
       },
-      onInclude: includeMessage,
-      onOmit: omitMessage,
-      onSendCommand: async (cmd) => {
+      omitMessage,
+      includeGroup: ({ settings = [], mappings = [], messages = [] }, label = "") => {
+        const eff = getEffectiveConfig();
+        const defs = new Set(activeSettingDefs().map((d) => d.key));
+        for (const k of settings) {
+          if (!defs.has(k)) continue;
+          draft.settings[k] = k === "weights" && eff.settings[k] ? { ...eff.settings[k] } : eff.settings[k];
+        }
+        const validInputs = new Set(activeMappingInputs().all.map((i) => i.id));
+        for (const m of mappings) {
+          if (validInputs.has(m)) draft.mappings[m] = eff.mappings[m];
+        }
+        for (const s of messages) {
+          draft.messages[s] = eff.messages[s];
+        }
+        markDraftModified(label);
+      },
+      resetMappingsToDefaults: () => {
+        const defs = createDefaultMappings(activeDeviceId(), activeReleaseSchema());
+        for (const inp of activeMappingInputs().all) draft.mappings[inp.id] = defs[inp.id];
+        markDraftModified("Reset mappings to factory defaults.");
+      },
+      sendCommand: async (cmd) => {
         try {
           await transport.sendCommand(cmd);
         } catch (err: any) {
           setConnStatus("", err.message);
         }
       },
+      loadIntoSimulator: loadDraftIntoSimulator,
+      jumpToConnection: () => $("connection-section")?.scrollIntoView({ behavior: "smooth" }),
     });
   }
 
@@ -853,29 +768,11 @@ export function initConfigurator({
       return;
     }
     const effective = getEffectiveConfig();
-    const { digital, knobs } = activeMappingInputs();
+    const layout = ensureLayout(profile.id);
 
     renderHeaderAndPresets();
     renderWarnings(effective);
-    renderEnclosure(effective);
-    renderMappingGrid($("mapping-jacks-grid"), digital.filter((i) => i.group !== "buttons"), DIGITAL_ACTIONS, effective);
-    if (profile.hasButtons) {
-      renderMappingGrid($("mapping-buttons-grid"), digital.filter((i) => i.group === "buttons"), DIGITAL_ACTIONS, effective);
-    }
-    if (profile.hasKnobs) {
-      renderMappingGrid($("mapping-knobs-grid"), knobs, KNOB_ACTIONS, effective);
-    }
-    renderTrrsDiagrams($("trrs-diagram-mount"), effective.mappings, {
-      deviceModel: profile.id,
-      pttTipOn: Boolean(effective.settings.ptttip),
-    });
-    renderCategorySettings("keyer", $("settings-keyer"), effective);
-    if (profile.hasAudio) {
-      renderCategorySettings("audio", $("settings-audio"), effective);
-    }
-    renderCategorySettings("ptt", $("settings-ptt"), effective);
-    renderCategorySettings("device", $("settings-device"), effective);
-    renderMessages(effective);
+    layout?.update(buildViewContext(effective));
     renderConnectionControls();
     renderDiffBar();
   }
@@ -1485,40 +1382,6 @@ export function initConfigurator({
     render();
   });
 
-  // Section bulk buttons
-  $("btn-map-include-all").addEventListener("click", () => {
-    const eff = getEffectiveConfig();
-    for (const inp of activeMappingInputs().all) draft.mappings[inp.id] = eff.mappings[inp.id];
-    markDraftModified(`Included all ${activeProfile().shortName} mappings.`);
-  });
-  $("btn-map-reset-defaults").addEventListener("click", () => {
-    const defs = createDefaultMappings(activeDeviceId(), activeReleaseSchema());
-    for (const inp of activeMappingInputs().all) draft.mappings[inp.id] = defs[inp.id];
-    markDraftModified("Reset all mappings to factory defaults.");
-  });
-
-  for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-include-cat]")) {
-    btn.addEventListener("click", () => {
-      const cat = btn.dataset.includeCat;
-      const eff = getEffectiveConfig();
-      for (const def of activeSettingDefs().filter((d) => d.category === cat)) {
-        draft.settings[def.key] = def.type === "weights" ? { ...eff.settings[def.key] } : eff.settings[def.key];
-      }
-      markDraftModified(`Included all ${cat} settings in draft.`);
-    });
-  }
-
-  $("btn-msg-include-all").addEventListener("click", () => {
-    const eff = getEffectiveConfig();
-    for (const slot of MESSAGE_SLOTS) draft.messages[slot] = eff.messages[slot];
-    markDraftModified("Included all 4 message slots.");
-  });
-
-  $("btn-tone-beep").addEventListener("click", () => {
-    const eff = getEffectiveConfig();
-    audioEngine.beep(eff.settings.tone ?? 600, eff.settings.ramp ?? 5, 240);
-  });
-
   // Device ID, reboot, wipe
   $("btn-set-device-id").addEventListener("click", async () => {
     if (!transport?.connected || busy) return;
@@ -1581,24 +1444,6 @@ export function initConfigurator({
       connectTransport(new WebSerialTransport(), { port, fromFlasher: true }),
   });
   const openFirmwareFlasher = () => flasherModal.open();
-
-  // Try draft directly in Simulator
-  $("btn-try-in-sim").addEventListener("click", () => {
-    const devId = activeDeviceId();
-    if (virtualDevice.deviceModel !== devId) {
-      virtualDevice.setDeviceModel(devId, { now: performance.now() });
-    }
-    const eff = getEffectiveConfig();
-    const script = serializeDumpScript(eff, {
-      includeSave: true,
-      deviceId: devId,
-      releaseSchema: activeReleaseSchema(),
-    });
-    for (const line of script.split("\n")) {
-      if (line.trim()) virtualDevice.execCommand(line.trim(), performance.now());
-    }
-    onSwitchView("simulator");
-  });
 
   async function setDeviceContext(deviceModel, releaseEntry) {
     saveCurrentDraftSlot();
