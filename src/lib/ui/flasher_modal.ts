@@ -37,7 +37,15 @@ export function initFlasherModal(deps: FlasherModalDeps) {
   }
 
   function updateFlasherButtons() {
-    $("btn-flasher-write").disabled = !(flasherDrive && flasherUf2);
+    const supported = isFlasherSupported();
+    $("btn-flasher-write").hidden = !supported;
+    $("btn-flasher-write").disabled = !(supported && flasherDrive && flasherUf2);
+    const dlBtn = $("btn-flasher-download");
+    if (dlBtn) {
+      dlBtn.disabled = !flasherUf2;
+      dlBtn.classList.toggle("btn-primary", !supported);
+      dlBtn.classList.toggle("btn-secondary", supported);
+    }
   }
 
   async function loadLatestUf2() {
@@ -77,8 +85,13 @@ export function initFlasherModal(deps: FlasherModalDeps) {
     const latest = deps.releaseRegistry?.getLatestVersion?.() || "2026-12-21.0";
     $("flasher-subtitle").innerHTML = `Latest unified firmware: <code>${latest}</code> — one <code>.uf2</code> works on HaliKey MIDI, MIDI+, and Pro (Chrome/Edge desktop).`;
 
-    if (!isFlasherSupported()) {
-      $("flasher-error").textContent = "Built-in USB drive writing requires Chrome or Edge on desktop. You can still download the .uf2 and drag-and-drop it onto the RPI-RP2 / RP2350 drive manually.";
+    const supported = isFlasherSupported();
+    $("flasher-fs-unsupported").hidden = supported;
+    $("flasher-drive-hint").hidden = !supported;
+    $("flasher-drive-actions").hidden = !supported;
+    if (!supported) {
+      $("flasher-drive-badge").textContent = "Manual drag-and-drop";
+      logFlasher("Direct drive picker (showDirectoryPicker) is not enabled in this browser. Use 'Download verified .uf2' in Step 3 and drag it onto RPI-RP2 / RP2350.");
     }
 
     $("dialog-firmware-flasher").showModal();
@@ -121,6 +134,7 @@ export function initFlasherModal(deps: FlasherModalDeps) {
   $("btn-flasher-pick-drive").addEventListener("click", async () => {
     $("flasher-error").textContent = "";
     try {
+      logFlasher("Opening folder picker — select the root of RPI-RP2 or RP2350…");
       const picked = await pickBootloaderDrive({ onLog: logFlasher });
       flasherDrive = picked;
       const label = picked.chip === "rp2350"
@@ -136,10 +150,30 @@ export function initFlasherModal(deps: FlasherModalDeps) {
       }
       updateFlasherButtons();
     } catch (err: any) {
-      if (err?.name !== "AbortError") {
-        $("flasher-error").textContent = err?.message || "Drive selection failed.";
+      if (err?.name === "AbortError") {
+        logFlasher("Drive picker cancelled.");
+      } else {
+        const msg = err?.message || String(err) || "Drive selection failed.";
+        logFlasher(`Drive picker error (${err?.name || "Error"}): ${msg}`);
+        $("flasher-error").textContent = `${msg} You can also click "Download verified .uf2" below and drag it onto RPI-RP2 / RP2350 in Finder.`;
       }
     }
+  });
+
+  $("btn-flasher-download").addEventListener("click", () => {
+    if (!flasherUf2) return;
+    const blob = new Blob([flasherUf2.arrayBuffer], { type: "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = flasherUf2.name || "firmware-current.uf2";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $("flasher-step-3").classList.add("is-done");
+    logFlasher(`Downloaded ${a.download} — drag it onto the RPI-RP2 or RP2350 drive in Finder/Explorer to flash.`);
+    deps.setConnStatus(`Downloaded ${a.download}. Drag it onto your RPI-RP2 / RP2350 drive; your HaliKey will reboot automatically.`);
   });
 
   $("btn-flasher-local-uf2").addEventListener("click", () => $("file-flasher-uf2").click());

@@ -103,19 +103,28 @@
         <strong>2. Pick the Bootloader USB Drive</strong>
         <span class="badge" id="flasher-drive-badge">Not picked</span>
       </div>
-      <p class="small muted">Select the root of the <code>RPI-RP2</code> (MIDI) or <code>RP2350</code> (Pro) drive that appeared. We verify <code>INFO_UF2.TXT</code> before writing.</p>
-      <div class="row">
+      <div id="flasher-fs-unsupported" class="alert alert-warning" hidden>
+        <strong>Direct drive picker unavailable in this browser</strong>
+        <div>
+          Your browser doesn't expose <code>showDirectoryPicker</code> (disabled by default in <strong>Brave</strong>, Safari, and Firefox).
+          Download the verified <code>.uf2</code> below and drag-and-drop it onto the <code>RPI-RP2</code> / <code>RP2350</code> drive in Finder or File Explorer — your HaliKey will flash and reboot automatically.
+          <span class="small muted"> (In Brave, enabling <code>brave://flags/#file-system-access-api</code> also unlocks 1-click browser writing.)</span>
+        </div>
+      </div>
+      <p class="small muted" id="flasher-drive-hint">Select the root of the <code>RPI-RP2</code> (MIDI) or <code>RP2350</code> (Pro) drive that appeared. We verify <code>INFO_UF2.TXT</code> before writing.</p>
+      <div class="row" id="flasher-drive-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-flasher-pick-drive">Pick RPI-RP2 / RP2350 Drive…</button>
       </div>
     </div>
 
     <div class="flasher-step" id="flasher-step-3">
       <div class="flasher-step-head">
-        <strong>3. Write Unified Firmware (<code>.uf2</code>)</strong>
+        <strong>3. Write or Download Unified Firmware (<code>.uf2</code>)</strong>
         <span class="badge" id="flasher-uf2-badge">Loading…</span>
       </div>
       <div class="row">
         <button type="button" class="btn btn-primary btn-sm" id="btn-flasher-write" disabled>Write Firmware to HaliKey</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-flasher-download" disabled>Download verified .uf2</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-flasher-refetch">Re-fetch latest</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-flasher-local-uf2">Use local .uf2…</button>
         <input type="file" id="file-flasher-uf2" accept=".uf2" hidden />
@@ -123,8 +132,8 @@
     </div>
   </div>
 
-  <pre id="flasher-log" class="terminal-log" style="max-height: 150px;"></pre>
   <p id="flasher-error" class="error-msg" role="alert"></p>
+  <pre id="flasher-log" class="terminal-log" style="max-height: 150px;"></pre>
 
   <div class="row spread">
     <span class="small muted">Settings are preserved when upgrading (export a <code>/dump</code> backup first if desired).</span>
