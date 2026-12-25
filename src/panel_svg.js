@@ -257,48 +257,57 @@ function buildMidiDonglePanel(doc, container, { deviceModel, onSelect }) {
   cap.textContent = `${label} Compact Dongle (38.5 × 18.8 × 11.7 mm · RP2040)`;
   box.append(cap);
 
-  const svg = el(doc, "svg", { viewBox: "0 0 560 190", class: "hk-svg", role: "img", "aria-label": `${label} hardware dongle` });
+  const svg = el(doc, "svg", { viewBox: "0 0 560 200", class: "hk-svg", role: "img", "aria-label": `${label} hardware dongle` });
 
-  // Left side USB-C plug/port callout
-  const usbG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "USB-C computer port" });
-  usbG.append(el(doc, "rect", { x: 26, y: 69, width: 58, height: 34, rx: 6, fill: "#1e293b", stroke: "#64748b", "stroke-width": 1.6 }));
-  usbG.append(el(doc, "rect", { x: 42, y: 79, width: 26, height: 14, rx: 7, fill: "#070b14", stroke: "#94a3b8", "stroke-width": 1.6 }));
-  usbG.append(el(doc, "text", { x: 55, y: 122, fill: "#cbd5e1", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "USB-C"));
-  usbG.append(el(doc, "text", { x: 55, y: 136, fill: "#7d93b3", "font-size": 9, "font-family": "var(--font-sans)", "text-anchor": "middle" }, "MIDI + Serial"));
+  // Ground shadow
+  svg.append(el(doc, "ellipse", { cx: 282, cy: 158, rx: 148, ry: 12, fill: "#000", "fill-opacity": 0.42 }));
+
+  // Left callout: USB-C on left end face
+  const usbG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "USB-C computer port (left end)" });
+  usbG.append(el(doc, "line", { x1: 96, y1: 94, x2: 142, y2: 94, stroke: "#64748b", "stroke-width": 1.6, "stroke-dasharray": "3 3" }));
+  usbG.append(el(doc, "rect", { x: 24, y: 74, width: 72, height: 38, rx: 7, fill: "#161d2b", stroke: "#475569", "stroke-width": 1.4 }));
+  usbG.append(el(doc, "rect", { x: 46, y: 86, width: 28, height: 14, rx: 7, fill: "#060910", stroke: "#94a3b8", "stroke-width": 1.5 }));
+  usbG.append(el(doc, "text", { x: 60, y: 129, fill: "#cbd5e1", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "USB-C (left)"));
+  usbG.append(el(doc, "text", { x: 60, y: 143, fill: "#7d93b3", "font-size": 9, "font-family": "var(--font-sans)", "text-anchor": "middle" }, "MIDI + Serial"));
   usbG.addEventListener("click", () => onSelect?.("connection"));
   svg.append(usbG);
 
-  // Main all-black matte plastic dongle body (matching the real User Guide photo!)
-  svg.append(el(doc, "rect", { x: 96, y: 24, width: 320, height: 124, rx: 16, fill: "#141820", stroke: "#4a5a73", "stroke-width": 2.4 }));
-  svg.append(el(doc, "rect", { x: 103, y: 31, width: 306, height: 110, rx: 11, fill: "#1b2029", stroke: "#2d3748", "stroke-width": 1.2 }));
-
-  // Bold sky-blue "HaliKey / MIDI" or "HaliKey / MIDI+" top engraving
-  svg.append(el(doc, "text", { x: 235, y: 76, fill: "#4fc3f7", "font-size": 34, "font-family": "var(--font-sans)", "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.02em" }, "HaliKey"));
-  svg.append(el(doc, "text", { x: 235, y: 116, fill: "#4fc3f7", "font-size": 34, "font-family": "var(--font-sans)", "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.04em" }, isPlus ? "MIDI+" : "MIDI"));
-
-  // Single RGB Status LED window with glow halo
-  const ledG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "RGB Status LED" });
-  const ledHalo = el(doc, "circle", { cx: 374, cy: 86, r: 19, fill: "#1f2735", "fill-opacity": 0.25 });
-  const ledRing = el(doc, "circle", { cx: 374, cy: 86, r: 11, fill: "#0c1018", stroke: "#475569", "stroke-width": 1.5 });
-  const ledDot = el(doc, "circle", { cx: 374, cy: 86, r: 7.5, fill: "#1f2735" });
-  ledG.append(ledHalo, ledRing, ledDot);
-  ledG.append(el(doc, "text", { x: 374, y: 116, fill: "#cbd5e1", "font-size": 9.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "LED"));
-  ledG.addEventListener("click", () => onSelect?.("device"));
-  svg.append(ledG);
-
-  // Right side 3.5mm jack
+  // Authentic 3/4 oblique all-black 2-piece 3D-printed clamshell block
+  // Top oblique face (both halves black)
+  svg.append(el(doc, "polygon", { points: "144,44 176,22 414,22 382,44", fill: "#282f3c", stroke: "#4c5a70", "stroke-width": 1.6, "stroke-linejoin": "round" }));
+  svg.append(el(doc, "line", { x1: 160, y1: 33, x2: 398, y2: 33, stroke: "#0d1118", "stroke-width": 1.4 }));
+  // Right end face (all black) with recessed 3.5mm jack
   const jackG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": jackLabel });
-  jackG.append(el(doc, "rect", { x: 416, y: 66, width: 16, height: 40, rx: 3, fill: "#283244", stroke: "#64748b", "stroke-width": 1.5 }));
-  jackG.append(el(doc, "circle", { cx: 472, cy: 86, r: 22, fill: "#0f141e", stroke: "#64748b", "stroke-width": 2.2 }));
-  jackG.append(el(doc, "circle", { cx: 472, cy: 86, r: 11, fill: "#03060c" }));
-  jackG.append(el(doc, "line", { x1: 432, y1: 86, x2: 450, y2: 86, stroke: "#64748b", "stroke-width": 2, "stroke-dasharray": "3 3" }));
-  jackG.append(el(doc, "text", { x: 472, y: 125, fill: "#e2e8f0", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, isPlus ? "3.5mm TRRS" : "3.5mm TRS"));
-  jackG.append(el(doc, "text", { x: 472, y: 139, fill: "#7d93b3", "font-size": 9, "font-family": "var(--font-sans)", "text-anchor": "middle" }, isPlus ? "Tip · Ring · Sleeve" : "Tip · Ring · Gnd"));
+  jackG.append(el(doc, "polygon", { points: "382,44 414,22 414,126 382,148", fill: "#131720", stroke: "#475569", "stroke-width": 1.6, "stroke-linejoin": "round" }));
+  jackG.append(el(doc, "line", { x1: 398, y1: 33, x2: 398, y2: 137, stroke: "#090c12", "stroke-width": 1.4 }));
+  jackG.append(el(doc, "ellipse", { cx: 398, cy: 86, rx: 10.5, ry: 17.5, fill: "#2b3546", stroke: "#64748b", "stroke-width": 1.6 }));
+  jackG.append(el(doc, "ellipse", { cx: 398, cy: 86, rx: 6.4, ry: 11.4, fill: "#04070d" }));
+  jackG.append(el(doc, "line", { x1: 410, y1: 86, x2: 444, y2: 86, stroke: "#64748b", "stroke-width": 1.6, "stroke-dasharray": "3 3" }));
+  jackG.append(el(doc, "text", { x: 496, y: 82, fill: "#e2e8f0", "font-size": 11, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, isPlus ? "3.5mm TRRS" : "3.5mm TRS"));
+  jackG.append(el(doc, "text", { x: 496, y: 97, fill: "#7d93b3", "font-size": 9.5, "font-family": "var(--font-sans)", "text-anchor": "middle" }, isPlus ? "Tip · Ring · Sleeve" : "Tip · Ring · Gnd"));
   jackG.addEventListener("click", () => onSelect?.("paddle-tip"));
   svg.append(jackG);
 
+  // Front matte-black textured face
+  svg.append(el(doc, "rect", { x: 144, y: 44, width: 238, height: 104, rx: 8, fill: "#171c24", stroke: "#4c5a70", "stroke-width": 1.8 }));
+  svg.append(el(doc, "rect", { x: 151, y: 51, width: 224, height: 90, rx: 5, fill: "none", stroke: "#ffffff", "stroke-opacity": 0.06, "stroke-width": 1.1 }));
+
+  // Bold sky-blue 3D-printed front lettering
+  svg.append(el(doc, "text", { x: 260, y: 90, fill: "#49b6ff", "font-size": 36, "font-family": "var(--font-sans)", "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.02em" }, "HaliKey"));
+  svg.append(el(doc, "text", { x: 260, y: 128, fill: "#49b6ff", "font-size": 35, "font-family": "var(--font-sans)", "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.04em" }, isPlus ? "MIDI+" : "MIDI"));
+
+  // Single RGB Status LED indicator (compact recessed glow window on upper-right)
+  const ledG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "RGB Status LED" });
+  const ledHalo = el(doc, "circle", { cx: 360, cy: 64, r: 14, fill: "#1f2735", "fill-opacity": 0.25 });
+  const ledRing = el(doc, "circle", { cx: 360, cy: 64, r: 7.5, fill: "#0c1018", stroke: "#475569", "stroke-width": 1.3 });
+  const ledDot = el(doc, "circle", { cx: 360, cy: 64, r: 5, fill: "#1f2735" });
+  ledG.append(ledHalo, ledRing, ledDot);
+  ledG.append(el(doc, "text", { x: 360, y: 82, fill: "#94a3b8", "font-size": 8, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "LED"));
+  ledG.addEventListener("click", () => onSelect?.("device"));
+  svg.append(ledG);
+
   // LED color legend along bottom
-  const legendText = el(doc, "text", { x: 280, y: 174, fill: "#9fb2cc", "font-size": 10, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "LED: Red=Left · Green=Right · Blue=PTT · Yellow=Both/Msg · Purple=Saved");
+  const legendText = el(doc, "text", { x: 280, y: 184, fill: "#9fb2cc", "font-size": 10, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "LED: Red=Left · Green=Right · Blue=PTT · Yellow=Both/Msg · Purple=Saved");
   svg.append(legendText);
 
   box.append(svg);
@@ -314,7 +323,7 @@ function buildMidiDonglePanel(doc, container, { deviceModel, onSelect }) {
       ledDot.setAttribute("fill", hex);
       ledDot.setAttribute("fill-opacity", String(op));
       ledHalo.setAttribute("fill", isOff ? "#1f2735" : hex);
-      ledHalo.setAttribute("fill-opacity", isOff ? "0" : String(0.28 * op));
+      ledHalo.setAttribute("fill-opacity", isOff ? "0" : String(0.32 * op));
     },
   };
 }
@@ -330,39 +339,48 @@ function buildSerialDonglePanel(doc, container, { onSelect }) {
   cap.textContent = "HaliKey Serial (Half-Black / Half-Blue Case · FTDI Hardware Flow Control · No Firmware)";
   box.append(cap);
 
-  const svg = el(doc, "svg", { viewBox: "0 0 560 190", class: "hk-svg", role: "img", "aria-label": "HaliKey Serial hardware dongle" });
+  const svg = el(doc, "svg", { viewBox: "0 0 560 200", class: "hk-svg", role: "img", "aria-label": "HaliKey Serial hardware dongle" });
 
-  // Left side USB-C port
-  const usbG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "USB-C FTDI Serial port" });
-  usbG.append(el(doc, "rect", { x: 26, y: 69, width: 58, height: 34, rx: 6, fill: "#1e293b", stroke: "#64748b", "stroke-width": 1.6 }));
-  usbG.append(el(doc, "rect", { x: 42, y: 79, width: 26, height: 14, rx: 7, fill: "#070b14", stroke: "#94a3b8", "stroke-width": 1.6 }));
-  usbG.append(el(doc, "text", { x: 55, y: 122, fill: "#cbd5e1", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "USB-C"));
-  usbG.append(el(doc, "text", { x: 55, y: 136, fill: "#7d93b3", "font-size": 9, "font-family": "var(--font-sans)", "text-anchor": "middle" }, "FTDI COM Port"));
+  // Ground shadow
+  svg.append(el(doc, "ellipse", { cx: 282, cy: 158, rx: 148, ry: 12, fill: "#000", "fill-opacity": 0.42 }));
+
+  // Left callout: USB-C on left end face
+  const usbG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "USB-C FTDI Serial port (left end)" });
+  usbG.append(el(doc, "line", { x1: 96, y1: 94, x2: 142, y2: 94, stroke: "#64748b", "stroke-width": 1.6, "stroke-dasharray": "3 3" }));
+  usbG.append(el(doc, "rect", { x: 24, y: 74, width: 72, height: 38, rx: 7, fill: "#161d2b", stroke: "#475569", "stroke-width": 1.4 }));
+  usbG.append(el(doc, "rect", { x: 46, y: 86, width: 28, height: 14, rx: 7, fill: "#060910", stroke: "#94a3b8", "stroke-width": 1.5 }));
+  usbG.append(el(doc, "text", { x: 60, y: 129, fill: "#cbd5e1", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "USB-C (left)"));
+  usbG.append(el(doc, "text", { x: 60, y: 143, fill: "#7d93b3", "font-size": 9, "font-family": "var(--font-sans)", "text-anchor": "middle" }, "FTDI COM Port"));
   usbG.addEventListener("click", () => onSelect?.("serial-software"));
   svg.append(usbG);
 
-  // Authentic half-blue bottom edge + matte black top shell (matches HaliKey User Guide photo!)
-  svg.append(el(doc, "rect", { x: 94, y: 28, width: 324, height: 124, rx: 16, fill: "#38bdf8", stroke: "#7dd3fc", "stroke-width": 1.6 }));
-  svg.append(el(doc, "rect", { x: 96, y: 22, width: 320, height: 118, rx: 15, fill: "#141820", stroke: "#4a5a73", "stroke-width": 2.2 }));
-  svg.append(el(doc, "rect", { x: 103, y: 29, width: 306, height: 104, rx: 10, fill: "#1b2029", stroke: "#2d3748", "stroke-width": 1.2 }));
+  // Authentic 3/4 oblique half-black (front) / half-sky-blue (back) clamshell block
+  // Top oblique face: back half sky-blue, front half matte black
+  svg.append(el(doc, "polygon", { points: "160,33 176,22 414,22 398,33", fill: "#5ec4ff", stroke: "#7dd3fc", "stroke-width": 1.3, "stroke-linejoin": "round" }));
+  svg.append(el(doc, "polygon", { points: "144,44 160,33 398,33 382,44", fill: "#282f3c", stroke: "#4c5a70", "stroke-width": 1.4, "stroke-linejoin": "round" }));
 
-  // Bold sky-blue "HaliKey / Serial" top silkscreen
-  svg.append(el(doc, "text", { x: 256, y: 73, fill: "#4fc3f7", "font-size": 34, "font-family": "var(--font-sans)", "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.02em" }, "HaliKey"));
-  svg.append(el(doc, "text", { x: 256, y: 112, fill: "#4fc3f7", "font-size": 34, "font-family": "var(--font-sans)", "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.03em" }, "Serial"));
-
-  // Right side 3.5mm TRS jack
+  // Right end face: front half black, back half sky-blue, with recessed 3.5mm TRS jack on the split seam
   const jackG = el(doc, "g", { class: "hk-clickable", tabindex: 0, role: "button", "aria-label": "3.5mm TRS socket (Tip CTS, Ring DSR/DCD)" });
-  jackG.append(el(doc, "rect", { x: 416, y: 66, width: 16, height: 40, rx: 3, fill: "#283244", stroke: "#64748b", "stroke-width": 1.5 }));
-  jackG.append(el(doc, "circle", { cx: 472, cy: 86, r: 22, fill: "#0f141e", stroke: "#64748b", "stroke-width": 2.2 }));
-  jackG.append(el(doc, "circle", { cx: 472, cy: 86, r: 11, fill: "#03060c" }));
-  jackG.append(el(doc, "line", { x1: 432, y1: 86, x2: 450, y2: 86, stroke: "#64748b", "stroke-width": 2, "stroke-dasharray": "3 3" }));
-  jackG.append(el(doc, "text", { x: 472, y: 125, fill: "#e2e8f0", "font-size": 10.5, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "3.5mm TRS"));
-  jackG.append(el(doc, "text", { x: 472, y: 139, fill: "#7d93b3", "font-size": 9, "font-family": "var(--font-sans)", "text-anchor": "middle" }, "Tip: CTS · Ring: DSR/DCD"));
+  jackG.append(el(doc, "polygon", { points: "398,33 414,22 414,126 398,137", fill: "#38a9f2", stroke: "#7dd3fc", "stroke-width": 1.3, "stroke-linejoin": "round" }));
+  jackG.append(el(doc, "polygon", { points: "382,44 398,33 398,137 382,148", fill: "#131720", stroke: "#475569", "stroke-width": 1.4, "stroke-linejoin": "round" }));
+  jackG.append(el(doc, "ellipse", { cx: 398, cy: 86, rx: 10.5, ry: 17.5, fill: "#1f2633", stroke: "#0f172a", "stroke-width": 1.8 }));
+  jackG.append(el(doc, "ellipse", { cx: 398, cy: 86, rx: 6.4, ry: 11.4, fill: "#04070d" }));
+  jackG.append(el(doc, "line", { x1: 410, y1: 86, x2: 444, y2: 86, stroke: "#64748b", "stroke-width": 1.6, "stroke-dasharray": "3 3" }));
+  jackG.append(el(doc, "text", { x: 496, y: 82, fill: "#e2e8f0", "font-size": 11, "font-family": "var(--font-mono)", "text-anchor": "middle", "font-weight": 700 }, "3.5mm TRS"));
+  jackG.append(el(doc, "text", { x: 496, y: 97, fill: "#7d93b3", "font-size": 9.5, "font-family": "var(--font-sans)", "text-anchor": "middle" }, "Tip: CTS · Ring: DSR/DCD"));
   jackG.addEventListener("click", () => onSelect?.("serial-wiring"));
   svg.append(jackG);
 
+  // Front matte-black face
+  svg.append(el(doc, "rect", { x: 144, y: 44, width: 238, height: 104, rx: 8, fill: "#171c24", stroke: "#4c5a70", "stroke-width": 1.8 }));
+  svg.append(el(doc, "rect", { x: 151, y: 51, width: 224, height: 90, rx: 5, fill: "none", stroke: "#ffffff", "stroke-opacity": 0.06, "stroke-width": 1.1 }));
+
+  // Bold sky-blue 3D-printed front lettering
+  svg.append(el(doc, "text", { x: 263, y: 90, fill: "#49b6ff", "font-size": 36, "font-family": "var(--font-sans)", "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.02em" }, "HaliKey"));
+  svg.append(el(doc, "text", { x: 263, y: 128, fill: "#49b6ff", "font-size": 35, "font-family": "var(--font-sans)", "font-weight": 800, "text-anchor": "middle", "letter-spacing": "0.03em" }, "Serial"));
+
   // Signal legend along bottom
-  svg.append(el(doc, "text", { x: 280, y: 174, fill: "#9fb2cc", "font-size": 10, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "RS-232 Flow Control: Tip → CTS (Left / PTT) · Ring → DSR & DCD (Right) · Sleeve → Ground"));
+  svg.append(el(doc, "text", { x: 280, y: 184, fill: "#9fb2cc", "font-size": 10, "font-family": "var(--font-mono)", "text-anchor": "middle" }, "RS-232 Flow Control: Tip → CTS (Left / PTT) · Ring → DSR & DCD (Right) · Sleeve → Ground"));
 
   box.append(svg);
   root.append(box);
