@@ -264,7 +264,7 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
     setSimInput(inp, false);
   });
 
-  // WebMIDI hardware key input (drives the simulator from a real HaliKey MIDI / Pro / Vail adapter!)
+  // WebMIDI hardware key input (drives the simulator from a physical HaliKey MIDI / MIDI+ / Pro)
   function bindMidiInputs() {
     if (!midiAccess) return;
     let names = [];
@@ -277,9 +277,9 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
         const released = cmd === 0x80 || (cmd === 0x90 && velocity === 0);
         if (!pressed && !released) return;
         const profile = getDeviceProfile(currentSimDeviceId());
-        if (note === 20 || note === 1) setSimInput("paddle-tip", pressed);
-        else if (note === 21 || note === 2) setSimInput("paddle-ring", pressed);
-        else if (note === 30 || note === 0) {
+        if (note === 20) setSimInput("paddle-tip", pressed);
+        else if (note === 21) setSimInput("paddle-ring", pressed);
+        else if (note === 30) {
           if (profile.digitalInputs.includes("ptt-ring")) setSimInput("ptt-ring", pressed);
           else setSimInput("paddle-tip", pressed);
         } else if (note === 31 && profile.digitalInputs.includes("ptt-tip")) {
@@ -292,10 +292,10 @@ export function initSimulator({ virtualDevice, audioEngine, getActiveDevice, get
       btn.textContent = `MIDI Connected (${names.length})`;
       btn.classList.remove("btn-primary");
       btn.classList.add("btn-secondary");
-      $("sim-midi-in-status").textContent = `Live physical key listening on: ${names.join(", ")} (MoMIDI Notes 20/21/30/31 & Vail 1/2/0).`;
+      $("sim-midi-in-status").textContent = `Live HaliKey input listening on: ${names.join(", ")} (MoMIDI Notes 20/21/30/31).`;
     } else {
-      btn.textContent = "Connect USB MIDI Key…";
-      $("sim-midi-in-status").textContent = "WebMIDI ready — plug in a HaliKey MIDI/Pro or MIDI key adapter to animate paddles live.";
+      btn.textContent = "Connect HaliKey (WebMIDI)…";
+      $("sim-midi-in-status").textContent = "WebMIDI ready — plug in a HaliKey MIDI, MIDI+, or Pro over USB to animate paddles live.";
     }
   }
 
