@@ -837,8 +837,8 @@ export function initConfigurator({
   }
 
   // --- Connection Lifecycle ---
-  async function connectTransport(nextTransport, { port = null, fromLaunchpad = false } = {}) {
-    if (busy) return;
+  async function connectTransport(nextTransport, { port = null, fromLaunchpad = false, fromFlasher = false } = {}) {
+    if (busy) return { ok: false, error: "Connection already in progress." };
     if (transport?.connected) {
       try { await transport.disconnect(); } catch {}
     }
@@ -916,11 +916,13 @@ export function initConfigurator({
 
         if (hasUserPreset && diff.changes.length > 0) {
           draft = candidateDraft;
-          $("connect-choice-body").textContent =
-            `Read ${transport.label} (${profile.name}${deviceShowInfo?.firmware ? `, firmware ${deviceShowInfo.firmware}` : ""}). ` +
-            `Your current preset ("${draft.name || "Untitled"}") differs in ${diff.changes.length} ${diff.changes.length === 1 ? "setting" : "settings"}. ` +
-            `Start from the device's current settings, or keep your preset to compare and push changes?`;
-          $("dialog-connect-choice").showModal();
+          if (!fromFlasher) {
+            $("connect-choice-body").textContent =
+              `Read ${transport.label} (${profile.name}${deviceShowInfo?.firmware ? `, firmware ${deviceShowInfo.firmware}` : ""}). ` +
+              `Your current preset ("${draft.name || "Untitled"}") differs in ${diff.changes.length} ${diff.changes.length === 1 ? "setting" : "settings"}. ` +
+              `Start from the device's current settings, or keep your preset to compare and push changes?`;
+            $("dialog-connect-choice").showModal();
+          }
         } else {
           draft = createFullPresetFromConfig(
             deviceConfig,
@@ -935,13 +937,22 @@ export function initConfigurator({
       }
       refreshAuthorizedPort();
       render();
+      return {
+        ok: true,
+        deviceModel: state.deviceModel,
+        deviceName: profile.name,
+        showInfo: state.showInfo,
+        label: transport.label,
+      };
     } catch (err) {
       if (transport) {
         try { await transport.disconnect(); } catch {}
         transport = null;
       }
-      setConnStatus("", err?.message || "Connection failed.");
+      const message = err?.message || "Connection failed.";
+      setConnStatus("", message);
       render();
+      return { ok: false, error: message };
     } finally {
       busy = false;
       renderConnectionControls();
@@ -1509,6 +1520,8 @@ export function initConfigurator({
     releaseRegistry,
     getShowAllPorts: () => Boolean($("chk-show-all-ports")?.checked),
     setConnStatus,
+    reconnectAfterFlash: (port = null) =>
+      connectTransport(new WebSerialTransport(), { port, fromFlasher: true }),
   });
   const openFirmwareFlasher = () => flasherModal.open();
 

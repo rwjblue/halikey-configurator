@@ -144,6 +144,20 @@
     </div>
   </div>
 
+  <div id="flasher-status-banner" class="flasher-status-banner" role="status" aria-live="polite" hidden>
+    <div class="flasher-status-main">
+      <span class="flasher-pulse-dot" aria-hidden="true"></span>
+      <div>
+        <strong id="flasher-status-title">Waiting for your HaliKey to restart…</strong>
+        <div id="flasher-status-detail" class="small muted">Keep this window open — we'll detect your HaliKey automatically when it finishes flashing and reconnects over USB.</div>
+      </div>
+    </div>
+    <div class="row">
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-flasher-reconnect-now">Already rebooted? Reconnect…</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-flasher-done" hidden>Done — Open Configurator</button>
+    </div>
+  </div>
+
   <p id="flasher-error" class="error-msg" role="alert"></p>
   <pre id="flasher-log" class="terminal-log" style="max-height: 150px;"></pre>
 
