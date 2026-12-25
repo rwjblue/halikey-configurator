@@ -1,0 +1,25 @@
+---
+import type { DeviceCatalogEntry } from "../data/devices/index.ts";
+import DeviceSvg from "./DeviceSvg.astro";
+
+interface Props {
+  device: DeviceCatalogEntry;
+  variant: "launchpad" | "simulator";
+}
+
+const { device, variant } = Astro.props;
+const isSim = variant === "simulator";
+const description = isSim ? device.simCardDescription : device.cardDescription;
+const cta = isSim ? device.simCardCta : device.cardCta;
+const dataAttr = isSim
+  ? { "data-sim-pick-device": device.id }
+  : { "data-launch-device": device.id };
+---
+<button type="button" class="launch-model-card" {...dataAttr}>
+  <div class="launch-model-thumb" aria-hidden="true">
+    <DeviceSvg deviceId={device.id} idPrefix={`${variant}-${device.id}`} />
+  </div>
+  <div class="launch-model-title">{device.name}</div>
+  <div class="launch-model-desc">{description}</div>
+  <div class="launch-model-cta">{cta}</div>
+</button>

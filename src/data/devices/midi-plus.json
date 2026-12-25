@@ -1,0 +1,50 @@
+{
+  "id": "midi-plus",
+  "name": "HaliKey MIDI+",
+  "shortName": "MIDI+",
+  "hardwareVersion": "v2.2",
+  "tagline": "USB MIDI dongle · 3 TRRS inputs (Tip/Ring/Sleeve) · 4 messages",
+  "cardDescription": "All-black 3D-printed block labeled MIDI+. 3-input TRRS jack supports headset splitter PTT.",
+  "cardCta": "Configure offline →",
+  "simCardDescription": "3-input TRRS jack, boot-short lab, /sendmsg, RGB LED & MoMIDI.",
+  "simCardCta": "Open MIDI+ Simulator →",
+  "introLead": "Plan 3.5mm TRRS input remappings (including CTIA headset splitter PTT), stored CW message timing, and PTT break-in offline —",
+  "simDesc": "Behavioral simulation of HaliKey MIDI+: 3-input TRRS jack, boot-time TRS Sleeve short detection, stored CW messages over Note 30, single RGB Status LED, and MoMIDI output.",
+  "productUrl": "https://electronics.halibut.com/product/halikey/",
+  "productLabel": "MIDI+ Product Page",
+  "userGuideUrl": "https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20User%20Guide.pdf",
+  "userGuideLabel": "MIDI User Guide (PDF)",
+  "usbPid": 4300,
+  "hasFirmware": true,
+  "hasAudio": false,
+  "hasOled": false,
+  "hasKnobs": false,
+  "hasPttSocket": false,
+  "hasTrrsSleeve": true,
+  "hasPttTip": false,
+  "hasKeyer": false,
+  "hasMessages": true,
+  "visuals": {
+    "oblique": "midi-plus-oblique.svg",
+    "panelKind": "midi-plus"
+  },
+  "digitalInputs": ["paddle-tip", "paddle-ring", "paddle-sleeve"],
+  "knobInputs": [],
+  "settings": [
+    "wpm",
+    "weights",
+    "swap",
+    "interrupt",
+    "pttkey",
+    "pttlead",
+    "ptthang",
+    "breakin",
+    "led",
+    "ledbrightness",
+    "debounce",
+    "timing"
+  ],
+  "defaultOverrides": {
+    "ledbrightness": 100
+  }
+}

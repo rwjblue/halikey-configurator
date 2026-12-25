@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Build the static Astro site into dist/"
+set -euo pipefail
+
+npm run build

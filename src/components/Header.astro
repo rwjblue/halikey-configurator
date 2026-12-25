@@ -1,0 +1,58 @@
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <button type="button" class="brand-home-btn" id="btn-brand-home" title="Return to HaliKey Start Screen">
+        <span class="brand-fish" aria-hidden="true">
+          <svg viewBox="0 0 64 28" width="44" height="20" fill="none">
+            <path d="M5 6 L19 14 L5 22" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M23 14 C31 4 46 4 58 14 C46 24 31 24 23 14 Z" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/>
+            <circle cx="42" cy="11.5" r="2.2" fill="currentColor"/>
+            <circle cx="42" cy="16.5" r="2.2" fill="currentColor"/>
+          </svg>
+        </span>
+        <div>
+          <div class="brand-title-row">
+            <span class="brand-title">HaliKey</span>
+            <span class="unofficial-badge" id="unofficial-badge" title="Unofficial community project by Rob N1RWJ — not affiliated with or endorsed by Halibut Electronics">Unofficial · N1RWJ</span>
+          </div>
+          <div class="brand-sub" id="brand-subtitle">Configurator &amp; Simulator · Pro, MIDI+, MIDI, &amp; Serial</div>
+        </div>
+      </button>
+    </div>
+
+    <nav class="primary-tabs" aria-label="Workspace">
+      <button type="button" class="tab-btn active" id="tab-configurator" data-view="configurator" aria-pressed="true">
+        Configurator &amp; Presets
+      </button>
+      <button type="button" class="tab-btn" id="tab-simulator" data-view="simulator" aria-pressed="false">
+        Interactive Simulator
+      </button>
+    </nav>
+
+    <div class="header-actions">
+      <span class="status-pill" id="header-connection-pill" data-state="offline">Offline</span>
+      <a class="btn-icon" id="header-repo-link" href="https://github.com/rwjblue/halikey-configurator" target="_blank" rel="noopener" title="View source code and issues on GitHub">
+        GitHub ↗
+      </a>
+      <div class="theme-switch" role="group" aria-label="Color theme">
+        <button type="button" class="theme-opt" data-theme-choice="light" title="Light theme" aria-label="Light theme" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+        </button>
+        <button type="button" class="theme-opt" data-theme-choice="auto" title="System theme" aria-label="System theme" aria-pressed="true">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="3" width="20" height="14" rx="2"/>
+            <path d="M8 21h8M12 17v4"/>
+          </svg>
+        </button>
+        <button type="button" class="theme-opt" data-theme-choice="dark" title="Dark theme" aria-label="Dark theme" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>

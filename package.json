@@ -1,0 +1,17 @@
+{
+  "name": "halikey-configurator",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev --host 127.0.0.1 --port 4173",
+    "build": "astro build",
+    "preview": "astro preview --host 127.0.0.1 --port 4173",
+    "typecheck": "astro check --minimumSeverity warning",
+    "test": "node --test tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.6",
+    "astro": "^5.16.0",
+    "typescript": "^5.8.0"
+  }
+}

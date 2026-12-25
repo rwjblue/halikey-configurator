@@ -1,0 +1,248 @@
+---
+import { DEVICE_LIST } from "../data/devices/index.ts";
+import iambicPaddleSvg from "../assets/devices/iambic-paddle.svg?raw";
+import DeviceCard from "./DeviceCard.astro";
+---
+<section id="view-simulator" class="view-section" aria-label="HaliKey Interactive Simulator" hidden>
+  <div class="page-intro">
+    <div>
+      <h1 id="sim-page-heading">Interactive HaliKey Simulator</h1>
+      <p class="muted" id="sim-page-desc">
+        Try out HaliKey hardware right in your browser: live keying, RGB LEDs, stored CW messages, plug short detection, and MoMIDI output.
+      </p>
+    </div>
+    <div class="row" id="sim-header-actions">
+      <button type="button" class="btn btn-secondary" id="btn-sim-connect-config">Open in Configurator (Practice Mode)</button>
+      <button type="button" class="btn btn-ghost" id="btn-sim-power-cycle">Power Cycle</button>
+    </div>
+  </div>
+
+  <section id="sim-chooser" class="sim-chooser" aria-label="Choose a HaliKey to simulate" hidden>
+    <div class="card launch-connect-card">
+      <div class="launch-connect-top">
+        <div>
+          <h2>Have a HaliKey plugged in?</h2>
+          <p class="small muted">
+            Connect your physical HaliKey MIDI, MIDI+, or Pro over WebMIDI — we'll match the simulator visuals automatically and animate your paddles live.
+          </p>
+        </div>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-sim-chooser-midi">Connect HaliKey (WebMIDI)…</button>
+      </div>
+      <p id="sim-chooser-midi-status" class="small muted" style="margin:0;"></p>
+    </div>
+
+    <div class="launch-section-head">
+      <h2>Or pick a HaliKey model to explore:</h2>
+      <span class="small muted">You can switch models anytime</span>
+    </div>
+    <div class="launch-models-grid" id="sim-chooser-grid">
+      {DEVICE_LIST.map((device) => (
+        <DeviceCard device={device} variant="simulator" />
+      ))}
+    </div>
+  </section>
+
+  <div id="sim-workbench">
+    <div class="card sim-model-bar">
+      <span class="small"><strong id="sim-model-bar-label">Simulated hardware:</strong></span>
+      <div class="model-chip-group" role="group" aria-label="Select simulated HaliKey model">
+        {DEVICE_LIST.map((device, i) => (
+          <button
+            type="button"
+            class={`model-chip${i === 0 ? " active" : ""}`}
+            data-device-choice={device.id}
+            aria-pressed={i === 0 ? "true" : "false"}
+          >
+            {device.name}
+          </button>
+        ))}
+      </div>
+      <span class="badge badge-accent" id="sim-midi-match-badge" hidden></span>
+    </div>
+
+    <div class="sim-top-grid">
+      <section class="card sim-hardware-card" aria-label="Simulated HaliKey Hardware">
+        <div class="row spread">
+          <h2><span id="sim-hw-title">Simulated HaliKey Pro</span> <span class="mono small muted" id="sim-device-id-label">ID: 7K3Q</span></h2>
+          <div class="row">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-sim-audio">Enable Audio</button>
+            <label class="inline-check small" id="sim-rx-audio-wrap">
+              <input type="checkbox" id="chk-sim-rx" />
+              Sim RX Audio
+            </label>
+          </div>
+        </div>
+
+        <div id="sim-panel-mount" class="panel-mount"></div>
+
+        <div id="sim-pro-knobs-wrap">
+          <div class="sim-knobs-bar">
+            <label class="knob-control">
+              <span>USB Volume <code id="sim-knob-usb-val">72%</code></span>
+              <input type="range" id="sim-knob-usb" min="0" max="100" value="72" />
+            </label>
+            <label class="knob-control">
+              <span>Morse Volume <code id="sim-knob-morse-val">55%</code></span>
+              <input type="range" id="sim-knob-morse" min="0" max="100" value="55" />
+            </label>
+            <label class="knob-control">
+              <span>Speed Knob <code id="sim-knob-speed-val">20 WPM</code></span>
+              <input type="range" id="sim-knob-speed" min="0" max="100" value="40" />
+            </label>
+          </div>
+          <div class="mix-meters small muted" id="sim-mix-readout" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="sim-menu-bar" id="sim-pro-menu-wrap">
+          <span class="small"><strong>OLED Menu:</strong> <span id="sim-menu-breadcrumb" class="muted">Idle (Hold Msg 1 + Msg 4 to enter)</span></span>
+          <div class="row">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-sim-menu-toggle">Hold 1+4 (Menu)</button>
+            <button type="button" class="btn btn-ghost btn-sm sim-nav-btn" data-btn="button-1" title="Msg 1 / Back">← Msg 1</button>
+            <button type="button" class="btn btn-ghost btn-sm sim-nav-btn" data-btn="button-2" title="Msg 2 / Down">↓ Msg 2</button>
+            <button type="button" class="btn btn-ghost btn-sm sim-nav-btn" data-btn="button-3" title="Msg 3 / Up">↑ Msg 3</button>
+            <button type="button" class="btn btn-ghost btn-sm sim-nav-btn" data-btn="button-4" title="Msg 4 / Enter">→ Msg 4</button>
+          </div>
+        </div>
+
+        <div class="sim-menu-bar" id="sim-midi-msg-wrap" hidden>
+          <span class="small muted">Send stored CW messages over Note 30 (<code>/sendmsg 1–4</code>):</span>
+          <div class="row">
+            <button type="button" class="btn btn-secondary btn-sm sim-sendmsg-btn" data-slot="1">/sendmsg 1</button>
+            <button type="button" class="btn btn-secondary btn-sm sim-sendmsg-btn" data-slot="2">/sendmsg 2</button>
+            <button type="button" class="btn btn-secondary btn-sm sim-sendmsg-btn" data-slot="3">/sendmsg 3</button>
+            <button type="button" class="btn btn-secondary btn-sm sim-sendmsg-btn" data-slot="4">/sendmsg 4</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card sim-bench-card" aria-label="Paddles, Switches, and Plug Simulator">
+        <div class="row spread">
+          <h2>Paddles, Switches &amp; Keys</h2>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-sim-midi">Connect HaliKey (WebMIDI)…</button>
+        </div>
+        <div id="sim-midi-in-status" class="small muted">Connect your physical HaliKey MIDI/Pro via WebMIDI above, use keyboard (<code>[</code> Tip, <code>]</code> Ring, <code>S</code> Sleeve, <code>P</code> PTT), or hold buttons below.</div>
+
+        <div class="paddle-viz-box" aria-label="Live paddle and key animation">
+          <Fragment set:html={iambicPaddleSvg} />
+        </div>
+
+        <div class="key-pad-grid">
+          <button type="button" class="key-pad" data-input="paddle-tip">
+            <strong>Paddles Tip</strong>
+            <span class="small muted" data-map-label="paddle-tip">left-paddle</span>
+            <kbd>[</kbd>
+          </button>
+          <button type="button" class="key-pad" data-input="paddle-ring">
+            <strong>Paddles Ring</strong>
+            <span class="small muted" data-map-label="paddle-ring">right-paddle</span>
+            <kbd>]</kbd>
+          </button>
+          <button type="button" class="key-pad" data-input="paddle-sleeve">
+            <strong>Paddles Sleeve</strong>
+            <span class="small muted" data-map-label="paddle-sleeve">none</span>
+            <kbd>S</kbd>
+          </button>
+          <button type="button" class="key-pad" data-input="ptt-tip">
+            <strong>PTT Tip</strong>
+            <span class="small muted" data-map-label="ptt-tip">ptt</span>
+            <kbd>P</kbd>
+          </button>
+          <button type="button" class="key-pad" data-input="ptt-ring">
+            <strong>PTT Ring</strong>
+            <span class="small muted" data-map-label="ptt-ring">none</span>
+            <kbd>Space</kbd>
+          </button>
+          <button type="button" class="key-pad" data-input="ohis-ptt">
+            <strong>OHIS PTT</strong>
+            <span class="small muted" data-map-label="ohis-ptt">ptt</span>
+            <kbd>O</kbd>
+          </button>
+        </div>
+
+        <div class="row small">
+          <label class="inline-check">
+            <input type="checkbox" id="chk-sim-ctrl-paddles" />
+            Use Left / Right Ctrl keys as paddles
+          </label>
+          <span class="muted">Hold <code>Shift</code> + click a pad to latch.</span>
+        </div>
+
+        <div id="sim-plug-lab-wrap">
+          <hr class="divider" />
+          <h3>3.5mm Plug &amp; Boot-Short Lab</h3>
+          <p class="small muted">
+            Inserting a TRS plug into a TRRS socket shorts Sleeve to ground. At power-on HaliKey disables it; hot-plugging TRS <em>after</em> boot holds Sleeve active!
+          </p>
+          <div class="plug-grid">
+            <label class="field" id="sim-plug-paddles-wrap">
+              <span>Paddles socket plug</span>
+              <select id="sim-plug-paddles" class="select">
+                <option value="trs" selected>TRS Plug (standard paddles — shorts Sleeve)</option>
+                <option value="trrs">TRRS / CTIA Headset Splitter (all 3 contacts free)</option>
+                <option value="ts">TS Mono Plug (shorts Ring &amp; Sleeve)</option>
+                <option value="unplugged">Unplugged</option>
+              </select>
+            </label>
+            <label class="field" id="sim-plug-ptt-wrap">
+              <span>PTT socket plug</span>
+              <select id="sim-plug-ptt" class="select">
+                <option value="ts" selected>TS Mono Plug (standard footswitch — shorts Ring &amp; Sleeve)</option>
+                <option value="trs">TRS Plug (shorts Sleeve)</option>
+                <option value="trrs">TRRS / CTIA Headset Splitter (all 3 contacts free)</option>
+                <option value="unplugged">Unplugged</option>
+              </select>
+            </label>
+          </div>
+          <div id="sim-boot-status" class="small muted" style="margin-top:8px;"></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="sim-bottom-grid" id="sim-bottom-grid">
+      <section class="card" aria-label="Output Event Monitor">
+        <div class="row spread">
+          <div>
+            <h2 id="sim-monitor-heading">MoMIDI Output Monitor</h2>
+            <p class="small muted" id="sim-monitor-desc">Live MIDI Note events sent by the simulated HaliKey (Notes 20/21 paddles, 30 straight key / messages, 31 PTT).</p>
+          </div>
+          <div class="row midi-monitor-actions">
+            <span class="badge" id="sim-midi-count">0 events</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-midi-pause" aria-pressed="false">Pause</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-midi-copy">Copy</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-midi-clear">Clear</button>
+          </div>
+        </div>
+        <div class="midi-state-pills" id="sim-midi-pills">
+          <span class="midi-pill" data-role="dit">Note 20 · Left Paddle</span>
+          <span class="midi-pill" data-role="dah">Note 21 · Right Paddle</span>
+          <span class="midi-pill" data-role="straight">Note 30 · Straight Key</span>
+          <span class="midi-pill" data-role="ptt">Note 31 · PTT</span>
+        </div>
+        <div class="midi-state-pills" id="sim-serial-pills" hidden>
+          <span class="midi-pill" data-serial-line="cts">CTS · Tip (Left Paddle / PTT)</span>
+          <span class="midi-pill" data-serial-line="dsr">DSR · Ring (Right Paddle)</span>
+          <span class="midi-pill" data-serial-line="dcd">DCD · Ring (Right Paddle)</span>
+        </div>
+        <div class="midi-monitor-shell">
+          <div id="sim-midi-log" class="midi-monitor-log" role="log" aria-live="off"></div>
+          <button type="button" class="btn btn-secondary btn-sm midi-jump-btn" id="btn-sim-midi-jump" hidden>Jump to latest ↓</button>
+        </div>
+      </section>
+
+      <section class="card" id="sim-cli-card" aria-label="Simulator Serial Console">
+        <div class="row spread">
+          <div>
+            <h2>Virtual Serial Console</h2>
+            <p class="small muted">Run any HaliKey command directly against the simulated firmware.</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-sim-cli-clear">Clear</button>
+        </div>
+        <div class="row">
+          <input type="text" id="sim-cli-input" class="input mono" placeholder="/show, /dump, /wpm 25, /msg 1 cq de n6mts k" autocomplete="off" />
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-sim-cli-send">Send</button>
+        </div>
+        <pre id="sim-cli-log" class="terminal-log"></pre>
+      </section>
+    </div>
+  </div>
+</section>

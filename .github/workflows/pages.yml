@@ -27,6 +27,7 @@ jobs:
         with:
           version: 2026.12.2
           install_args: node
+      - run: npm ci
       - run: mise run check
       - run: mise run stage
       - uses: actions/configure-pages@v5

@@ -1,0 +1,36 @@
+---
+import proOblique from "../assets/devices/pro-oblique.svg?raw";
+import midiPlusOblique from "../assets/devices/midi-plus-oblique.svg?raw";
+import midiOblique from "../assets/devices/midi-oblique.svg?raw";
+import serialOblique from "../assets/devices/serial-oblique.svg?raw";
+import type { DeviceId } from "../data/devices/index.ts";
+
+interface Props {
+  deviceId: DeviceId;
+  idPrefix?: string;
+}
+
+const { deviceId, idPrefix = "card" } = Astro.props;
+
+const RAW_MAP: Record<DeviceId, string> = {
+  pro: proOblique,
+  "midi-plus": midiPlusOblique,
+  midi: midiOblique,
+  serial: serialOblique,
+};
+
+function scopeSvgIds(raw: string, prefix: string): string {
+  const ids: string[] = [];
+  let scoped = raw.replace(/\bid="([^"]+)"/g, (_m, id: string) => {
+    ids.push(id);
+    return `id="${prefix}-${id}"`;
+  });
+  for (const id of ids) {
+    scoped = scoped.replaceAll(`url(#${id})`, `url(#${prefix}-${id})`);
+  }
+  return scoped;
+}
+
+const svgMarkup = scopeSvgIds(RAW_MAP[deviceId] || proOblique, idPrefix);
+---
+<Fragment set:html={svgMarkup} />

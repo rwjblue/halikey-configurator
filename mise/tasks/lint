@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Check JavaScript syntax across src/ and scripts/"
+#MISE description="Run Astro and TypeScript type checks"
 set -euo pipefail
 
-for f in src/*.js src/sim/*.js scripts/*.mjs; do
-  node --check "$f"
-done
+npm run typecheck

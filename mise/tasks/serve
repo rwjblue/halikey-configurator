@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Serve the static site locally on http://127.0.0.1:4173"
+#MISE description="Start the Astro dev server on http://127.0.0.1:4173"
 set -euo pipefail
 
-exec node scripts/serve.mjs
+exec npm run dev

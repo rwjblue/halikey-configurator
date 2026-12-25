@@ -2,4 +2,4 @@
 #MISE description="Run unit tests with Node's built-in test runner"
 set -euo pipefail
 
-node --test tests/*.test.mjs
+node --test tests/*.test.ts

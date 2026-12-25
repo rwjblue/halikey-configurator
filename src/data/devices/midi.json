@@ -1,0 +1,52 @@
+{
+  "id": "midi",
+  "name": "HaliKey MIDI",
+  "shortName": "MIDI",
+  "hardwareVersion": "v2.1",
+  "tagline": "USB MIDI dongle · 2 TRS inputs + PTT on Tip · 4 messages",
+  "cardDescription": "All-black 3D-printed block labeled MIDI (no +). 2-input TRS jack with PTT on Tip.",
+  "cardCta": "Configure offline →",
+  "simCardDescription": "2-input TRS jack, /ptttip behavior, RGB LED & MoMIDI monitor.",
+  "simCardCta": "Open MIDI Simulator →",
+  "introLead": "Plan 3.5mm TRS input remappings, PTT on Tip (/ptttip), stored CW messages, and timing offline —",
+  "simDesc": "Behavioral simulation of HaliKey MIDI: 2-input TRS jack with /ptttip (parallel PTT on Tip), stored CW messages over Note 30, single RGB Status LED, and MoMIDI output.",
+  "productUrl": "https://electronics.halibut.com/product/halikey/",
+  "productLabel": "MIDI Product Page",
+  "userGuideUrl": "https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20User%20Guide.pdf",
+  "userGuideLabel": "MIDI User Guide (PDF)",
+  "usbPid": 4300,
+  "hasFirmware": true,
+  "hasAudio": false,
+  "hasOled": false,
+  "hasKnobs": false,
+  "hasPttSocket": false,
+  "hasTrrsSleeve": false,
+  "hasPttTip": true,
+  "hasKeyer": false,
+  "hasMessages": true,
+  "visuals": {
+    "oblique": "midi-oblique.svg",
+    "panelKind": "midi"
+  },
+  "digitalInputs": ["paddle-tip", "paddle-ring"],
+  "knobInputs": [],
+  "settings": [
+    "ptttip",
+    "wpm",
+    "weights",
+    "swap",
+    "interrupt",
+    "pttkey",
+    "pttlead",
+    "ptthang",
+    "breakin",
+    "led",
+    "ledbrightness",
+    "debounce",
+    "timing"
+  ],
+  "defaultOverrides": {
+    "ledbrightness": 100,
+    "ptttip": true
+  }
+}

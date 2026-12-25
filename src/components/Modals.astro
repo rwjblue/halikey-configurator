@@ -1,0 +1,133 @@
+<!-- Sticky Bottom Save / Pending Changes Bar -->
+<div id="sticky-save-bar" class="sticky-save-bar" hidden role="region" aria-label="Pending device changes">
+  <strong id="sticky-save-summary">Pending changes</strong>
+  <div class="row">
+    <button type="button" class="btn btn-ghost btn-sm" id="btn-sticky-revert">Undo</button>
+    <button type="button" class="btn btn-primary btn-sm" id="btn-sticky-review">Review &amp; Save to HaliKey</button>
+  </div>
+</div>
+
+<!-- Global Drag-and-Drop Overlay -->
+<div id="drop-overlay" class="drop-overlay" hidden>
+  <div class="drop-overlay-box">
+    <h2>Drop <code>/dump</code> file</h2>
+    <p class="small muted">Drop any HaliKey <code>/dump</code> <code>.txt</code> script to load it automatically.</p>
+  </div>
+</div>
+
+<!-- Compare vs. Start From Device Dialog -->
+<dialog id="dialog-connect-choice" class="modal" aria-labelledby="connect-choice-title">
+  <h2 id="connect-choice-title">HaliKey Connected</h2>
+  <p id="connect-choice-body"></p>
+  <div class="row">
+    <button type="button" class="btn btn-primary" id="btn-choice-start">Start from device settings</button>
+    <button type="button" class="btn btn-secondary" id="btn-choice-compare">Keep my draft &amp; compare</button>
+    <button type="button" class="btn btn-ghost" id="btn-choice-cancel">Disconnect</button>
+  </div>
+</dialog>
+
+<!-- Import /dump Text or File Dialog -->
+<dialog id="dialog-import-dump" class="modal" aria-labelledby="import-dump-title">
+  <div class="row spread">
+    <h2 id="import-dump-title">Import <code>/dump</code> Preset</h2>
+    <button type="button" class="btn btn-secondary btn-sm" id="btn-import-dump-file">Load from .txt file…</button>
+  </div>
+  <p class="small muted">Paste the output of <code>/dump</code> from CoolTerm, PuTTY, or <code>screen</code>, any list of HaliKey <code>/commands</code>, or load a saved <code>.txt</code> file.</p>
+  <div class="row" id="import-dump-device-wrap">
+    <label for="select-import-dump-device" class="small"><strong>Target model:</strong></label>
+    <select id="select-import-dump-device" class="select select-compact">
+      <option value="auto">Auto-detect (keep current if shared commands only)</option>
+      <option value="pro">HaliKey Pro</option>
+      <option value="midi-plus">HaliKey MIDI+</option>
+      <option value="midi">HaliKey MIDI</option>
+    </select>
+  </div>
+  <textarea id="textarea-import-dump" class="textarea mono" rows="10" placeholder="/wpm 22&#10;/map paddle-sleeve ptt&#10;/msg 1 cq cq de n6mts k"></textarea>
+  <p id="import-dump-error" class="error-msg" role="alert"></p>
+  <div class="row spread">
+    <button type="button" class="btn btn-ghost" id="btn-import-dump-cancel">Cancel</button>
+    <button type="button" class="btn btn-primary" id="btn-import-dump-apply">Import into draft</button>
+  </div>
+</dialog>
+
+<!-- Export /dump Dialog -->
+<dialog id="dialog-export-dump" class="modal" aria-labelledby="export-dump-title">
+  <h2 id="export-dump-title">HaliKey <code>/dump</code> Script</h2>
+  <p class="small muted">Paste these commands into any serial terminal connected to your HaliKey, or download as a <code>.txt</code> preset file.</p>
+  <div class="row">
+    <label class="inline-check small">
+      <input type="checkbox" id="chk-export-dump-save" checked />
+      Append <code>/save</code> at the end
+    </label>
+    <label class="inline-check small">
+      <input type="checkbox" id="chk-export-dump-header" />
+      Include <code>#</code> name/device comments (for file backups)
+    </label>
+  </div>
+  <pre id="pre-export-dump" class="code-box"></pre>
+  <div class="row spread">
+    <button type="button" class="btn btn-ghost" id="btn-export-dump-close">Close</button>
+    <div class="row">
+      <button type="button" class="btn btn-secondary" id="btn-export-dump-copy">Copy commands</button>
+      <button type="button" class="btn btn-primary" id="btn-export-dump-download">Download .txt</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Built-in UF2 Firmware Updater Dialog -->
+<dialog id="dialog-firmware-flasher" class="modal flasher-modal" aria-labelledby="flasher-title">
+  <div class="row spread">
+    <div>
+      <h2 id="flasher-title">HaliKey Firmware Updater</h2>
+      <p class="small muted" id="flasher-subtitle">One unified <code>.uf2</code> works on HaliKey MIDI, MIDI+, and Pro (Chrome/Edge desktop).</p>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="https://halibut-electronics.github.io/HaliKey-Releases/flasher/" target="_blank" rel="noopener">Standalone Updater ↗</a>
+  </div>
+
+  <div class="flasher-steps">
+    <div class="flasher-step" id="flasher-step-1">
+      <div class="flasher-step-head">
+        <strong>1. Enter BOOTSEL Bootloader Mode</strong>
+        <span class="badge" id="flasher-bootsel-badge">Ready</span>
+      </div>
+      <p class="small muted" id="flasher-bootsel-hint">
+        Reboots your HaliKey so it mounts as a USB drive (<code>RPI-RP2</code> for MIDI/MIDI+ or <code>RP2350</code> for Pro). Uses <code>/bootsel</code> on 2026-12-21.0+ or a 1200-bps touch on older firmware.
+      </p>
+      <div class="row">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-flasher-bootsel">Reboot HaliKey to Bootloader</button>
+      </div>
+    </div>
+
+    <div class="flasher-step" id="flasher-step-2">
+      <div class="flasher-step-head">
+        <strong>2. Pick the Bootloader USB Drive</strong>
+        <span class="badge" id="flasher-drive-badge">Not picked</span>
+      </div>
+      <p class="small muted">Select the root of the <code>RPI-RP2</code> (MIDI) or <code>RP2350</code> (Pro) drive that appeared. We verify <code>INFO_UF2.TXT</code> before writing.</p>
+      <div class="row">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-flasher-pick-drive">Pick RPI-RP2 / RP2350 Drive…</button>
+      </div>
+    </div>
+
+    <div class="flasher-step" id="flasher-step-3">
+      <div class="flasher-step-head">
+        <strong>3. Write Unified Firmware (<code>.uf2</code>)</strong>
+        <span class="badge" id="flasher-uf2-badge">Loading…</span>
+      </div>
+      <div class="row">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-flasher-write" disabled>Write Firmware to HaliKey</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-flasher-refetch">Re-fetch latest</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-flasher-local-uf2">Use local .uf2…</button>
+        <input type="file" id="file-flasher-uf2" accept=".uf2" hidden />
+      </div>
+    </div>
+  </div>
+
+  <pre id="flasher-log" class="terminal-log" style="max-height: 150px;"></pre>
+  <p id="flasher-error" class="error-msg" role="alert"></p>
+
+  <div class="row spread">
+    <span class="small muted">Settings are preserved when upgrading (export a <code>/dump</code> backup first if desired).</span>
+    <button type="button" class="btn btn-ghost" id="btn-flasher-close">Close</button>
+  </div>
+</dialog>

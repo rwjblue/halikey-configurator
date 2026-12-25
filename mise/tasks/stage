@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-#MISE description="Stage the static site files into _site/ for deployment"
+#MISE description="Build and stage the static site into _site/ for GitHub Pages deployment"
 set -euo pipefail
 
+ASTRO_BASE="${ASTRO_BASE:-/halikey-configurator}" npm run build
 rm -rf _site
-mkdir -p _site
-cp -R index.html styles src schemas assets _site/
+cp -R dist _site
 touch _site/.nojekyll

@@ -1,0 +1,54 @@
+---
+import "../styles/app.css";
+
+interface Props {
+  title?: string;
+}
+
+const {
+  title = "HaliKey Configurator & Simulator (Pro · MIDI+ · MIDI) — Unofficial N1RWJ",
+} = Astro.props;
+
+const base = import.meta.env.BASE_URL.endsWith("/")
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content="Unofficial web configurator, /dump preset manager, and interactive simulator for Halibut Electronics HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI. Supports native /dump presets, versioned firmware schemas, USB WebSerial, and live simulation." />
+  <meta name="theme-color" content="#000e38" />
+  <link rel="icon" type="image/svg+xml" href={`${base}assets/favicon.svg`} />
+  <link rel="canonical" href="https://rwjblue.github.io/halikey-configurator/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="HaliKey Configurator (Unofficial · N1RWJ)" />
+  <meta property="og:title" content="HaliKey Web Configurator & Simulator (Pro · MIDI+ · MIDI · Serial)" />
+  <meta property="og:description" content="Unofficial community prototype by Rob (N1RWJ): configure HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI offline or over USB WebSerial, plus HaliKey Serial pinouts, versioned firmware release schemas, and an interactive hardware simulator." />
+  <meta property="og:url" content="https://rwjblue.github.io/halikey-configurator/" />
+  <meta property="og:image" content="https://rwjblue.github.io/halikey-configurator/assets/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="HaliKey Pro, HaliKey MIDI+, and HaliKey MIDI Web Configurator and Interactive Simulator preview card" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="HaliKey Web Configurator & Simulator (Pro · MIDI+ · MIDI)" />
+  <meta name="twitter:description" content="Plan TRRS/TRS input remappings, keyer timing, sidetone, and CW messages offline or over USB Serial for HaliKey Pro, MIDI+, and MIDI." />
+  <meta name="twitter:image" content="https://rwjblue.github.io/halikey-configurator/assets/og-card.png" />
+  <meta name="twitter:image:alt" content="HaliKey Pro and HaliKey MIDI/MIDI+ Web Configurator preview card" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Raleway:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script is:inline>
+    try {
+      const t = localStorage.getItem("halikey-pro-theme");
+      if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+    } catch {}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <slot />
+</body>
+</html>

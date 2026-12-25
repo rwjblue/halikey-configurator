@@ -1,0 +1,62 @@
+<div id="serial-reference-view" class="view-section" hidden>
+  <section class="card">
+    <div class="row spread">
+      <div>
+        <h2>HaliKey Serial / HaliKey v1 — No Firmware to Configure</h2>
+        <p class="small muted">
+          HaliKey Serial (half-black / half-blue case) and original HaliKey v1 (blue heat-shrink) are hardware-only FTDI USB-to-Serial adapters.
+          They use RS-232 flow-control lines directly, with no firmware to flash, no serial CLI, and no stored CW messages — all setup happens in your radio software.
+        </p>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-serial-open-sim">Test CTS / DSR Signals in Simulator →</button>
+    </div>
+    <div id="serial-panel-mount" class="panel-mount"></div>
+  </section>
+
+  <div class="serial-ref-grid">
+    <section class="card" id="sec-serial-wiring">
+      <h2>3.5mm TRS Pinout &amp; Parallel PTT Wiring</h2>
+      <p class="small muted">
+        Wire Morse paddles as a standard stereo TRS plug. To connect paddles and a PTT switch at the same time, wire the PTT switch in parallel between <strong>Tip</strong> and <strong>Sleeve</strong> — leave <strong>Ring</strong> disconnected on the PTT switch.
+      </p>
+      <div id="serial-wiring-mount"></div>
+      <div class="alert" style="margin-top: 8px;">
+        <strong>Need independent PTT without parallel wiring?</strong>
+        <div>HaliKey MIDI+ and HaliKey Pro add a dedicated 3rd input (Sleeve) for CTIA headset splitters and support iOS/iPadOS and Remote Ham Radio.</div>
+      </div>
+    </section>
+
+    <section class="card" id="sec-serial-software">
+      <h2>Known Supported Software Setup</h2>
+      <p class="small muted">
+        HaliKey Serial appears as an FTDI USB Serial Port (Windows may require <a href="https://ftdichip.com/drivers/vcp-drivers/" target="_blank" rel="noopener">FTDI VCP drivers ↗</a>). iOS/iPadOS and web browsers cannot read serial flow-control lines — use HaliKey MIDI/MIDI+ or Pro for those platforms.
+      </p>
+      <table class="serial-software-table">
+        <thead>
+          <tr>
+            <th>Software</th>
+            <th>Configuration</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>SmartSDR for Windows</strong><br /><span class="small muted">(PTT only)</span></td>
+            <td>SmartSDR CAT → Add Port: Protocol <code>PTT</code>, Type <code>Serial (Existing)</code>, select COM port, enable <code>RTS</code> (not DTR), Polarity <code>Active Low</code>. Set Mic input to <code>PC</code> with <code>DAX</code> off.</td>
+          </tr>
+          <tr>
+            <td><strong>NetKeyer</strong><br /><span class="small muted">(CW + PTT for Flex)</span></td>
+            <td>Input Type: <code>Serial Port (HaliKey v1)</code>, select COM port, and click <strong>Connect</strong>.</td>
+          </tr>
+          <tr>
+            <td><strong>Ham Radio Apps</strong><br /><span class="small muted">(macOS only)</span></td>
+            <td><code>Tools → CW Keyer</code> → select <code>usbserial-…</code> → click <strong>Enable</strong> → check <strong>For CW</strong> / <strong>For PTT</strong> with Serial Pin set to <code>CTS</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Software Defined Connectors</strong></td>
+            <td>Select the FTDI COM/serial port and map <code>CTS</code> (Tip: Left / PTT) and <code>DSR</code>/<code>DCD</code> (Ring: Right).</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+</div>

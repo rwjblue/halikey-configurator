@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 156" class="paddle-viz-svg" role="img" aria-label="Top-down dual-lever iambic Morse paddle with live KEY and PTT indicators">
+  <defs>
+    <linearGradient id="paddle-base-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#313c4f"/>
+      <stop offset="55%" stop-color="#1e2636"/>
+      <stop offset="100%" stop-color="#141a26"/>
+    </linearGradient>
+    <linearGradient id="paddle-brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="50%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+    <linearGradient id="paddle-arm-steel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="50%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+    <linearGradient id="paddle-blade-idle" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2c4466"/>
+      <stop offset="100%" stop-color="#182740"/>
+    </linearGradient>
+    <linearGradient id="paddle-blade-left-on" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="paddle-blade-right-on" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f9a8d4"/>
+      <stop offset="100%" stop-color="#db2777"/>
+    </linearGradient>
+  </defs>
+
+  <path d="M 122 52 H 158" stroke="#334155" stroke-width="1.6" stroke-dasharray="3 3"/>
+  <path d="M 302 52 H 338" stroke="#334155" stroke-width="1.6" stroke-dasharray="3 3"/>
+
+  <rect id="viz-key-pill" x="14" y="28" width="108" height="48" rx="9" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+  <text x="68" y="48" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700">KEY / TX</text>
+  <text id="viz-key-state" x="68" y="65" fill="#64748b" font-size="11.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="800">OPEN</text>
+
+  <rect id="viz-ptt-pill" x="338" y="28" width="108" height="48" rx="9" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+  <text x="392" y="48" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700">PTT</text>
+  <text id="viz-ptt-state" x="392" y="65" fill="#64748b" font-size="11.5" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="800">OFF</text>
+
+  <rect x="175" y="14" width="110" height="58" rx="11" fill="#000" fill-opacity="0.45"/>
+
+  <g>
+    <rect x="157" y="40" width="14" height="14" rx="2.5" fill="url(#paddle-brass)" stroke="#fef08a" stroke-opacity="0.45" stroke-width="0.8"/>
+    <line x1="160" y1="41" x2="160" y2="53" stroke="#78350f" stroke-width="1"/>
+    <line x1="164" y1="41" x2="164" y2="53" stroke="#78350f" stroke-width="1"/>
+    <line x1="168" y1="41" x2="168" y2="53" stroke="#78350f" stroke-width="1"/>
+    <rect x="171" y="44.5" width="9" height="5" fill="#cbd5e1"/>
+  </g>
+  <g>
+    <rect x="280" y="44.5" width="9" height="5" fill="#cbd5e1"/>
+    <rect x="289" y="40" width="14" height="14" rx="2.5" fill="url(#paddle-brass)" stroke="#fef08a" stroke-opacity="0.45" stroke-width="0.8"/>
+    <line x1="292" y1="41" x2="292" y2="53" stroke="#78350f" stroke-width="1"/>
+    <line x1="296" y1="41" x2="296" y2="53" stroke="#78350f" stroke-width="1"/>
+    <line x1="300" y1="41" x2="300" y2="53" stroke="#78350f" stroke-width="1"/>
+  </g>
+
+  <rect x="178" y="11" width="104" height="56" rx="10" fill="url(#paddle-base-grad)" stroke="#64748b" stroke-width="1.6"/>
+  <rect x="182" y="15" width="96" height="48" rx="7" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+  <circle cx="188" cy="21" r="2.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <circle cx="272" cy="21" r="2.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <circle cx="188" cy="57" r="2.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <circle cx="272" cy="57" r="2.6" fill="#0f172a" stroke="#64748b" stroke-width="0.9"/>
+  <text x="230" y="29" fill="#cbd5e1" font-size="8.2" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="700" letter-spacing="0.09em">IAMBIC PADDLE</text>
+
+  <rect x="200" y="38" width="60" height="29" rx="5" fill="#0b101b" stroke="#334155" stroke-width="1"/>
+
+  <rect x="225" y="45" width="10" height="32" rx="4" fill="url(#paddle-brass)" stroke="#fef08a" stroke-opacity="0.55" stroke-width="0.9"/>
+  <circle cx="230" cy="50" r="3" fill="#fef3c7" fill-opacity="0.75"/>
+  <circle id="viz-spark-left" cx="222" cy="69" r="7" fill="#38bdf8" fill-opacity="0"/>
+  <circle id="viz-spark-right" cx="238" cy="69" r="7" fill="#f472b6" fill-opacity="0"/>
+
+  <g id="viz-lever-left" class="paddle-lever paddle-lever-left" role="button" aria-label="Press Left Paddle (Tip)">
+    <path d="M 210 47 L 214 47 L 212 96 L 205 96 Z" fill="url(#paddle-arm-steel)" stroke="#475569" stroke-width="0.8"/>
+    <circle cx="216" cy="69" r="3.4" fill="#f8fafc" stroke="#64748b" stroke-width="0.9"/>
+    <circle cx="212" cy="48" r="4.8" fill="url(#paddle-brass)" stroke="#1e293b" stroke-width="1"/>
+    <circle cx="212" cy="48" r="1.8" fill="#0f172a"/>
+    <path class="paddle-blade-left" d="M 212 92 L 212 135 Q 204 142 195 135 Q 186 120 192 103 Q 197 94 205 92 Z" fill="url(#paddle-blade-idle)" stroke="#38bdf8" stroke-width="1.5"/>
+    <line x1="201" y1="103" x2="201" y2="128" stroke="#7dd3fc" stroke-opacity="0.35" stroke-width="1.2" stroke-linecap="round"/>
+  </g>
+
+  <g id="viz-lever-right" class="paddle-lever paddle-lever-right" role="button" aria-label="Press Right Paddle (Ring)">
+    <path d="M 246 47 L 250 47 L 255 96 L 248 96 Z" fill="url(#paddle-arm-steel)" stroke="#475569" stroke-width="0.8"/>
+    <circle cx="244" cy="69" r="3.4" fill="#f8fafc" stroke="#64748b" stroke-width="0.9"/>
+    <circle cx="248" cy="48" r="4.8" fill="url(#paddle-brass)" stroke="#1e293b" stroke-width="1"/>
+    <circle cx="248" cy="48" r="1.8" fill="#0f172a"/>
+    <path class="paddle-blade-right" d="M 248 92 L 248 135 Q 256 142 265 135 Q 274 120 268 103 Q 263 94 255 92 Z" fill="url(#paddle-blade-idle)" stroke="#f472b6" stroke-width="1.5"/>
+    <line x1="259" y1="103" x2="259" y2="128" stroke="#f9a8d4" stroke-opacity="0.35" stroke-width="1.2" stroke-linecap="round"/>
+  </g>
+
+  <text x="164" y="122" fill="#7dd3fc" font-size="9" font-family="JetBrains Mono, monospace" text-anchor="end" font-weight="700">L · DIT</text>
+  <text x="296" y="122" fill="#f9a8d4" font-size="9" font-family="JetBrains Mono, monospace" text-anchor="start" font-weight="700">R · DAH</text>
+</svg>

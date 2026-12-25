@@ -1,0 +1,34 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Header from "../components/Header.astro";
+import UnofficialBanner from "../components/UnofficialBanner.astro";
+import Launchpad from "../components/Launchpad.astro";
+import ConfiguratorView from "../components/ConfiguratorView.astro";
+import SimulatorView from "../components/SimulatorView.astro";
+import Modals from "../components/Modals.astro";
+import Footer from "../components/Footer.astro";
+---
+<Layout>
+  <Header />
+
+  <main id="main-content" class="app-shell">
+    <UnofficialBanner />
+
+    <noscript>
+      <div class="card alert alert-danger">
+        Enable JavaScript to use the HaliKey Configurator and Simulator.
+      </div>
+    </noscript>
+
+    <Launchpad />
+    <ConfiguratorView />
+    <SimulatorView />
+  </main>
+
+  <Footer />
+  <Modals />
+
+  <script>
+    import "../lib/ui/app.ts";
+  </script>
+</Layout>
