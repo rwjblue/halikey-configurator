@@ -32,6 +32,7 @@
   "knobInputs": [],
   "settings": [
     "wpm",
+    "wordWpm",
     "weights",
     "swap",
     "interrupt",
@@ -42,7 +43,8 @@
     "led",
     "ledbrightness",
     "debounce",
-    "timing"
+    "timing",
+    "debug"
   ],
   "defaultOverrides": {
     "ledbrightness": 100

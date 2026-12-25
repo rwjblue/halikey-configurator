@@ -220,6 +220,7 @@ export const SETTING_DEFS = Object.freeze([
   { key: "led", category: "device", label: "Status & Message LEDs", midiLabel: "Status LED", menu: "Device > LEDs", command: "/led", type: "bool", default: true, help: "Enable or disable the device LED(s)." },
   { key: "ledbrightness", category: "device", label: "LED Brightness", menu: "Device > Brightness", command: "/ledbrightness", type: "int", min: 0, max: 100, unit: "%", default: 50, help: "Brightness level for the RGB LED(s) (0 to 100; default 50 on Pro, 100 on MIDI/MIDI+)." },
   { key: "menutimeout", category: "device", label: "OLED Menu Timeout", menu: "Device > Menu timeout", command: "/menutimeout", type: "int", min: 0, max: 3600, menuMin: 0, menuMax: 600, unit: "s", default: 30, help: "Seconds of inactivity before the OLED menu closes automatically (0 = never; menu allows 0 to 600 s)." },
+  { key: "debug", category: "device", label: "Debug Logging", menu: null, command: "/debug", type: "bool", default: false, help: "Print verbose diagnostic output over the USB serial console (default off)." },
 ]);
 
 export const SETTING_MAP = Object.freeze(Object.fromEntries(SETTING_DEFS.map((d) => [d.key, d])));

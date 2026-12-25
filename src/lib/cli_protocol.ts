@@ -98,6 +98,8 @@ export function commandForSetting(key, value, effectiveSettings = null) {
       return `/debounce ${value}`;
     case "timing":
       return `/timing ${formatBoolCommand(value)}`;
+    case "debug":
+      return `/debug ${formatBoolCommand(value)}`;
     default:
       throw new Error(`Unknown setting "${key}"`);
   }
@@ -441,7 +443,8 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
       case "/pttkey":
       case "/breakin":
       case "/led":
-      case "/timing": {
+      case "/timing":
+      case "/debug": {
         const key = cmd.slice(1);
         const b = parseBoolToken(args[0]);
         if (b === null) warn(`Expected on/off value for ${cmd}.`);
@@ -497,10 +500,7 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
   let inferredDevice = deviceId || headerDevice || null;
   let inferredConfidence = (deviceId || headerDevice) ? "explicit" : "ambiguous";
   if (!inferredDevice) {
-    const hasExplicitFarnsworth =
-      Object.prototype.hasOwnProperty.call(settings, "wordWpm") && settings.wordWpm !== null;
     const hasProOnly =
-      hasExplicitFarnsworth ||
       PRO_ONLY_SETTINGS.some((k) => Object.prototype.hasOwnProperty.call(settings, k)) ||
       PRO_ONLY_INPUTS.some((k) => Object.prototype.hasOwnProperty.call(mappings, k));
     if (hasProOnly) {
@@ -570,7 +570,7 @@ export function parseShowText(text, { usbPid = null, dumpParsed = null } = {}) {
   const hwMatch = raw.match(/(?:hardware|hw|board)\s*(?:version|rev)?\s*[:=]\s*([^\r\n]+)/i);
   if (hwMatch) info.hardware = hwMatch[1].trim();
 
-  const idMatch = raw.match(/(?:device\s*id|id)\s*[:=]\s*([A-Za-z0-9]{4})/i);
+  const idMatch = raw.match(/(?:serial\s*number|device\s*id|id)\s*[:=]\s*([A-Za-z0-9]{4})\b/i);
   if (idMatch) info.deviceId = idMatch[1].toUpperCase();
 
   // Detect pre-rewrite original HaliKey MIDI firmware:

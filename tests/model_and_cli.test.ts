@@ -249,6 +249,56 @@ test("parseShowText detects Pro, MIDI+, MIDI, and pre-rewrite legacy MIDI firmwa
   assert.equal(legacyInfo.legacySettings.led, true);
   assert.equal(legacyInfo.legacySettings.timing, false);
   assert.equal(legacyInfo.legacySettings.ptttip, true);
+
+  // Real physical HaliKey MIDI v2.0 (2026-12-21.0) bench capture
+  const realMidiShow = [
+    "HaliKey MIDI firmware 2026-12-21.0",
+    "Hardware: v2.0 (A3 floating, no ID divider)",
+    "  A3 floating test: 0.954 with pull-up, 0.016 with pull-down (of Vcc)",
+    "Mode: Software Keyer   Paddles: normal",
+    "Messages (MoMIDI Straight Key: the computer makes the side-tone): interrupt on",
+    "  Speed: 20 wpm, word 20.0 wpm   Weights: 3.00 3.00 7.00",
+    "PTT on Tip: on",
+    "Debug: off   Timing: on   LED: on, 100%",
+    "USB name: HaliKey MIDI-YK9P   Serial number: YK9P",
+  ].join("\n");
+  const realMidiDump = [
+    "/wpm 20 20",
+    "/weights 3 3 7",
+    "/swap off",
+    "/map defaults",
+    "/map paddle-tip left-paddle",
+    "/map paddle-ring right-paddle",
+    '/msg 1 ""',
+    '/msg 2 ""',
+    '/msg 3 ""',
+    '/msg 4 ""',
+    "/interrupt on",
+    "/ptttip on",
+    "/pttkey off",
+    "/pttlead 0",
+    "/ptthang 250",
+    "/breakin off",
+    "/debounce auto",
+    "/timing on",
+    "/led on",
+    "/ledbrightness 100",
+    "/debug off",
+    "/save",
+  ].join("\n");
+  const realParsedDump = parseDumpText(realMidiDump, { deviceId: "midi" });
+  assert.deepEqual(realParsedDump.warnings, []);
+  assert.equal(realParsedDump.preset.settings.debug, false);
+  assert.equal(realParsedDump.preset.settings.timing, true);
+  assert.equal(realParsedDump.preset.settings.ptttip, true);
+  assert.equal(realParsedDump.preset.settings.wordWpm, null);
+  assert.equal(realParsedDump.preset.settings.ledbrightness, 100);
+
+  const realParsedShow = parseShowText(realMidiShow, { dumpParsed: realParsedDump });
+  assert.equal(realParsedShow.deviceModel, "midi");
+  assert.equal(realParsedShow.firmware, "2026-12-21.0");
+  assert.equal(realParsedShow.deviceId, "YK9P");
+  assert.equal(realParsedShow.legacyFirmware, false);
 });
 
 test("collectConfigWarnings flags TRS sleeve short hazard, /ptttip note, and Software Keyer sidetone", () => {

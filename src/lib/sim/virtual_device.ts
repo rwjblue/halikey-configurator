@@ -958,7 +958,7 @@ export class VirtualHaliKeyPro {
         }
         lines.push(`Weights: ${s.weights.dah} ${s.weights.charSpace} ${s.weights.wordSpace}`);
         lines.push(`PTT key: ${s.pttkey ? "On" : "Off"}  Lead: ${s.pttlead} ms  Hang: ${s.ptthang} ms  Break-in: ${s.breakin ? "On" : "Off"}`);
-        lines.push(`LEDs: ${s.led ? "On" : "Off"} (${s.ledbrightness}%)  Debounce: ${s.debounce}  MoMIDI timing: ${s.timing ? "On" : "Off"}`);
+        lines.push(`LEDs: ${s.led ? "On" : "Off"} (${s.ledbrightness}%)  Debounce: ${s.debounce}  MoMIDI timing: ${s.timing ? "On" : "Off"}  Debug: ${s.debug ? "On" : "Off"}`);
         if (this.profile.hasTrrsSleeve) {
           lines.push(`Inputs disabled: ${disabled.length ? disabled.join(", ") : "None"}`);
         }
@@ -1082,6 +1082,7 @@ export class VirtualHaliKeyPro {
       case "/breakin": return handleBool("breakin", "Break-in");
       case "/led": return handleBool("led", "LEDs");
       case "/timing": return handleBool("timing", "MoMIDI timing");
+      case "/debug": return handleBool("debug", "Debug logging");
 
       case "/map": {
         const { all } = getDeviceMappingInputs(this.deviceModel);

@@ -65,7 +65,8 @@
     "ledbrightness",
     "menutimeout",
     "debounce",
-    "timing"
+    "timing",
+    "debug"
   ],
   "defaultOverrides": {}
 }
