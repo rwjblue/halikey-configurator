@@ -2,11 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  DEFAULT_UF2_URL,
   UF2_FAMILIES,
+  fetchUf2Binary,
   parseInfoUf2Chip,
   parseUf2Families,
+  sha256Hex,
   supportsBootselCommand,
   validateUf2ForChip,
+  verifyUf2Sha256,
 } from "../src/flasher.js";
 
 function makeUf2Block(familyId = null) {
@@ -61,4 +65,46 @@ test("supportsBootselCommand enables /bootsel on 2026-12-21.0 and newer", () => 
   assert.equal(supportsBootselCommand("2027-01-05.0"), true);
   assert.equal(supportsBootselCommand("2026-12-17.0"), false);
   assert.equal(supportsBootselCommand("Original (Mar 23 2026 18:59:31)"), false);
+});
+
+test("verifyUf2Sha256 and fetchUf2Binary validate downloaded UF2 against current.json sha256", async () => {
+  const universal = concatBlocks(
+    makeUf2Block(UF2_FAMILIES.rp2040[0]),
+    makeUf2Block(UF2_FAMILIES.rp2350[0]),
+  );
+  const digest = await sha256Hex(universal);
+  assert.equal(digest.length, 64);
+
+  const okRes = await verifyUf2Sha256(universal, digest.toUpperCase());
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.skipped, false);
+  assert.equal(okRes.actual, digest);
+
+  const badRes = await verifyUf2Sha256(universal, "0".repeat(64));
+  assert.equal(badRes.ok, false);
+  assert.match(badRes.error, /SHA-256 checksum mismatch/);
+
+  // fetchUf2Binary automatically pulls current.json for DEFAULT_UF2_URL and verifies SHA-256
+  const goodFetch = async (url) => {
+    if (url.endsWith("/current.json")) {
+      return { ok: true, json: async () => ({ name: "2026-12-21.0", sha256: digest }) };
+    }
+    return { ok: true, arrayBuffer: async () => universal };
+  };
+  const fetched = await fetchUf2Binary(DEFAULT_UF2_URL, { fetchImpl: goodFetch });
+  assert.equal(fetched.sha256Verified, true);
+  assert.equal(fetched.sha256, digest);
+  assert.equal(fetched.releaseName, "2026-12-21.0");
+
+  // Tampered binary fails loudly before flashing
+  const tamperedFetch = async (url) => {
+    if (url.endsWith("/current.json")) {
+      return { ok: true, json: async () => ({ name: "2026-12-21.0", sha256: "f".repeat(64) }) };
+    }
+    return { ok: true, arrayBuffer: async () => universal };
+  };
+  await assert.rejects(
+    () => fetchUf2Binary(DEFAULT_UF2_URL, { fetchImpl: tamperedFetch }),
+    /SHA-256 checksum mismatch/,
+  );
 });

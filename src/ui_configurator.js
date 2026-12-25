@@ -1888,8 +1888,14 @@ export function initConfigurator({
     $("flasher-uf2-badge").textContent = "Fetching…";
     try {
       const uf2Url = activeReleaseEntry()?.schema?.artifacts?.uf2 || DEFAULT_UF2_URL;
-      flasherUf2 = await fetchUf2Binary(uf2Url, { onLog: logFlasher });
-      $("flasher-uf2-badge").textContent = `${flasherUf2.name} (${(flasherUf2.arrayBuffer.byteLength / 1024).toFixed(0)} KiB)`;
+      const expectedSha256 = uf2Url === DEFAULT_UF2_URL
+        ? (releaseRegistry?.getCurrentManifest?.()?.sha256 || null)
+        : null;
+      flasherUf2 = await fetchUf2Binary(uf2Url, { onLog: logFlasher, expectedSha256 });
+      const sizeKb = (flasherUf2.arrayBuffer.byteLength / 1024).toFixed(0);
+      $("flasher-uf2-badge").textContent = flasherUf2.sha256Verified
+        ? `${flasherUf2.name} (${sizeKb} KiB · SHA-256 ✓)`
+        : `${flasherUf2.name} (${sizeKb} KiB)`;
       $("flasher-uf2-badge").className = "badge badge-accent";
     } catch (err) {
       flasherUf2 = null;

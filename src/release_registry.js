@@ -117,6 +117,7 @@ export class ReleaseRegistry {
     this._schemaCache = new Map();
     this._indexCache = null;
     this._latestVersion = DEFAULT_FIRMWARE_VERSION;
+    this._currentManifest = null;
   }
 
   /**
@@ -163,8 +164,32 @@ export class ReleaseRegistry {
         // Offline or release tree not published yet — fall back silently
       }
 
-      // 2. Also check <flasherBaseUrl>/built.js (document.write("2026-12-17.0");)
-      if (source === "bundled") {
+      // 2. Check <flasherBaseUrl>/current.json ({ name, commit, file, sha256, built })
+      let gotCurrent = false;
+      try {
+        const res = await this.fetchImpl(`${this.flasherBaseUrl}/current.json`, { cache: "no-cache" });
+        if (res.ok) {
+          const json = await res.json();
+          if (json && typeof json === "object") {
+            this._currentManifest = {
+              name: typeof json.name === "string" ? json.name.trim() : null,
+              commit: typeof json.commit === "string" ? json.commit.trim() : null,
+              file: typeof json.file === "string" ? json.file.trim() : null,
+              sha256: typeof json.sha256 === "string" ? json.sha256.trim().toLowerCase() : null,
+              built: typeof json.built === "string" ? json.built.trim() : null,
+            };
+            if (source === "bundled" && this._currentManifest.name) {
+              latest = this._currentManifest.name;
+            }
+            gotCurrent = Boolean(this._currentManifest.name);
+          }
+        }
+      } catch {
+        // Offline or current.json unavailable — fall back to built.js
+      }
+
+      // 3. Fallback: check <flasherBaseUrl>/built.js (document.write("2026-12-21.0");)
+      if (source === "bundled" && !gotCurrent) {
         try {
           const res = await this.fetchImpl(`${this.flasherBaseUrl}/built.js`, { cache: "no-cache" });
           if (res.ok) {
@@ -194,6 +219,10 @@ export class ReleaseRegistry {
 
   getLatestVersion() {
     return this._latestVersion;
+  }
+
+  getCurrentManifest() {
+    return this._currentManifest;
   }
 
   /**

@@ -18,6 +18,7 @@ import { USB_PID_MIDI, USB_PID_PRO, USB_VID } from "./model.js";
 import { DEFAULT_FLASHER_BASE_URL, compareFirmwareVersions } from "./release_registry.js";
 
 export const DEFAULT_UF2_URL = `${DEFAULT_FLASHER_BASE_URL}/firmware-current.uf2`;
+export const DEFAULT_CURRENT_JSON_URL = `${DEFAULT_FLASHER_BASE_URL}/current.json`;
 
 const UF2_MAGIC_START0 = 0x0a324655; // "UF2\n"
 const UF2_MAGIC_START1 = 0x9e5d5157;
@@ -196,20 +197,100 @@ export async function pickBootloaderDrive({ onLog = null } = {}) {
 }
 
 /**
- * Fetch a UF2 binary from URL and validate it.
+ * Compute lowercase hex SHA-256 digest of an ArrayBuffer / Uint8Array using Web Crypto.
+ * Returns null if Web Crypto subtle digest is unavailable (e.g. non-secure HTTP origin).
  */
-export async function fetchUf2Binary(url = DEFAULT_UF2_URL, { onLog = null } = {}) {
+export async function sha256Hex(buffer) {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle || typeof subtle.digest !== "function") return null;
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const digest = await subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Verify an ArrayBuffer against an expected SHA-256 hex string (from current.json).
+ */
+export async function verifyUf2Sha256(arrayBuffer, expectedSha256) {
+  const expected = String(expectedSha256 || "").trim().toLowerCase();
+  if (!expected) {
+    return { ok: true, skipped: true, actual: null, expected: null, error: null };
+  }
+  const actual = await sha256Hex(arrayBuffer);
+  if (!actual) {
+    return { ok: true, skipped: true, actual: null, expected, error: null };
+  }
+  if (actual !== expected) {
+    return {
+      ok: false,
+      skipped: false,
+      actual,
+      expected,
+      error: `UF2 SHA-256 checksum mismatch (expected ${expected.slice(0, 12)}…, got ${actual.slice(0, 12)}…). Refusing to flash.`,
+    };
+  }
+  return { ok: true, skipped: false, actual, expected, error: null };
+}
+
+/**
+ * Fetch HaliKey-Releases' /flasher/current.json metadata ({ name, commit, file, sha256, built }).
+ */
+export async function fetchCurrentManifest(url = DEFAULT_CURRENT_JSON_URL, { fetchImpl = null } = {}) {
+  const doFetch = fetchImpl || (typeof globalThis.fetch === "function" ? globalThis.fetch.bind(globalThis) : null);
+  if (!doFetch) return null;
+  try {
+    const res = await doFetch(url, { cache: "no-cache" });
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (!json || typeof json !== "object") return null;
+    return {
+      name: typeof json.name === "string" ? json.name.trim() : null,
+      commit: typeof json.commit === "string" ? json.commit.trim() : null,
+      file: typeof json.file === "string" ? json.file.trim() : null,
+      sha256: typeof json.sha256 === "string" ? json.sha256.trim().toLowerCase() : null,
+      built: typeof json.built === "string" ? json.built.trim() : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch a UF2 binary from URL, validate UF2 structure, and verify its SHA-256
+ * against current.json when available.
+ */
+export async function fetchUf2Binary(
+  url = DEFAULT_UF2_URL,
+  { onLog = null, expectedSha256 = null, currentManifestUrl = DEFAULT_CURRENT_JSON_URL, fetchImpl = null } = {},
+) {
+  const doFetch = fetchImpl || (typeof globalThis.fetch === "function" ? globalThis.fetch.bind(globalThis) : null);
+  if (!doFetch) throw new Error("Fetch API is not available in this environment.");
+
+  let expected = expectedSha256 ? String(expectedSha256).trim().toLowerCase() : null;
+  let releaseName = null;
+  if (!expected && url === DEFAULT_UF2_URL && currentManifestUrl) {
+    const manifest = await fetchCurrentManifest(currentManifestUrl, { fetchImpl: doFetch });
+    if (manifest?.sha256) expected = manifest.sha256;
+    if (manifest?.name) releaseName = manifest.name;
+  }
+
   onLog?.(`Fetching firmware from ${url}…`);
-  const res = await fetch(url, { cache: "no-cache" });
+  const res = await doFetch(url, { cache: "no-cache" });
   if (!res.ok) throw new Error(`Failed to fetch UF2 (HTTP ${res.status}).`);
   const arrayBuffer = await res.arrayBuffer();
   const check = validateUf2ForChip(arrayBuffer);
   if (!check.ok) throw new Error(check.error);
+
+  const shaCheck = await verifyUf2Sha256(arrayBuffer, expected);
+  if (!shaCheck.ok) throw new Error(shaCheck.error);
+  const sha256Verified = Boolean(expected && !shaCheck.skipped && shaCheck.ok);
+
   const name = (() => {
     try { return new URL(url).pathname.split("/").pop() || "firmware.uf2"; } catch { return "firmware.uf2"; }
   })();
-  onLog?.(`Fetched ${name} (${(arrayBuffer.byteLength / 1024).toFixed(1)} KiB, ${check.families.size} chip ${check.families.size === 1 ? "family" : "families"}).`);
-  return { arrayBuffer, name, families: check.families };
+  const shaNote = sha256Verified ? `, SHA-256 verified (${shaCheck.actual.slice(0, 12)}…)` : "";
+  onLog?.(`Fetched ${name} (${(arrayBuffer.byteLength / 1024).toFixed(1)} KiB, ${check.families.size} chip ${check.families.size === 1 ? "family" : "families"}${shaNote}).`);
+  return { arrayBuffer, name, families: check.families, sha256: shaCheck.actual, sha256Verified, releaseName };
 }
 
 /**

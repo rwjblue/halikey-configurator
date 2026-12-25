@@ -93,3 +93,35 @@ test("ReleaseRegistry falls back cleanly to bundled schema when offline or versi
   assert.equal(fallback.resolvedVersion, "2026-12-21.0");
   assert.equal(fallback.updateAvailable, true);
 });
+
+test("ReleaseRegistry reads /flasher/current.json for latest version and SHA-256 manifest", async () => {
+  const fakeFetch = async (url) => {
+    if (url.endsWith("/current.json")) {
+      return {
+        ok: true,
+        json: async () => ({
+          name: "2027-01-10.0",
+          commit: "4ab5cbd",
+          file: "halikey-2027-01-10.0.uf2",
+          sha256: "5b1641c88baa3a3e62596d48cd17fc619c8e4324b0f4f9184b206bdecf8fdabe",
+          built: "2027-01-10T12:00",
+        }),
+      };
+    }
+    return { ok: false };
+  };
+
+  const registry = new ReleaseRegistry({
+    releaseBaseUrl: "https://example.invalid/releases",
+    flasherBaseUrl: "https://example.invalid/flasher",
+    fetchImpl: fakeFetch,
+  });
+
+  const idx = await registry.loadIndex();
+  assert.equal(idx.latest, "2027-01-10.0");
+  assert.equal(registry.getLatestVersion(), "2027-01-10.0");
+  assert.equal(
+    registry.getCurrentManifest()?.sha256,
+    "5b1641c88baa3a3e62596d48cd17fc619c8e4324b0f4f9184b206bdecf8fdabe",
+  );
+});
