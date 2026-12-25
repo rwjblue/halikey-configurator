@@ -4,22 +4,13 @@ This guide covers how to host and wire the **HaliKey Pro Web Configurator & Simu
 
 ## Architecture Overview
 
-The app is intentionally **zero-build and 100% static**:
+The app builds to **100% static HTML, CSS, and JS** via Astro (`output: 'static'` → `dist/`):
 
-- No bundler, no npm runtime dependencies, no backend API, and no cookies or tracking.
-- All asset and module imports use relative `./` paths, so the app runs cleanly from a root domain (`/`) **or** any subpath (such as `/HaliKey-Config/` or `/halikey-configurator/`).
-- Only these four paths are required in production:
+- No backend API, no server runtime, no UI framework, and no cookies or tracking.
+- Set `ASTRO_BASE` at build time (default `/` for root domains, or `/HaliKey-Config` / `/halikey-configurator` for subpath hosting) via `ASTRO_BASE=/your-path npm run build`.
+- The built `dist/` folder contains everything needed in production (`index.html`, `_astro/`, `assets/`, `schemas/release-schema-v1.json`, `.nojekyll`).
 
-```text
-index.html
-assets/
-styles/app.css
-src/
-schemas/halikey-pro-preset-v1.json
-.nojekyll   (if hosted on GitHub Pages)
-```
-
-(`tests/`, `docs/`, `mise.toml`, and `.github/` are development/CI files and do not need to be uploaded to a static host.)
+(`tests/`, `docs/`, `src/`, `mise.toml`, and `.github/` are development/CI files and do not need to be uploaded to a static host.)
 
 ---
 
@@ -32,14 +23,14 @@ Halibut Electronics already hosts the browser firmware updater as static files a
 
 Deploying the configurator alongside it (for example at `https://static.electronics.halibut.com/HaliKey-Pro/` or `/HaliKey-Config/`) keeps all HaliKey browser tools on the same origin:
 
-1. Upload `index.html`, `styles/`, `src/`, and `schemas/` to the target directory on `static.electronics.halibut.com`.
+1. Build with `ASTRO_BASE=/HaliKey-Config npm run build` and upload the contents of `dist/` to the target directory on `static.electronics.halibut.com`.
 2. Ensure HTTPS is enabled (required by Chrome/Edge for WebSerial and WebMIDI).
 3. Ensure `.js` files are served with `Content-Type: text/javascript` (or `application/javascript`) and `.json` with `application/json` so ES modules load cleanly.
 4. Optionally add a redirect on `electronics.halibut.com` (e.g. `https://electronics.halibut.com/halikey-config/` → `https://static.electronics.halibut.com/HaliKey-Pro/`) and a short link on `hlbt.us` (verify HTTPS works on `hlbt.us`, as `https://hlbt.us/...` currently resets TLS while `http://` redirects).
 
 ### Option 2: Host on `Halibut-Electronics` GitHub Pages
 
-The repository already includes [.github/workflows/pages.yml](../.github/workflows/pages.yml), which runs `node --test` and publishes only the static runtime files (`index.html`, `styles/`, `src/`, `schemas/`, `.nojekyll`) to GitHub Pages.
+The repository already includes [.github/workflows/pages.yml](../.github/workflows/pages.yml), which runs `mise run check` (`astro check`, `node --test tests/*.test.ts`, `astro build`) and `mise run stage` to publish `_site/` to GitHub Pages.
 
 1. Transfer or fork the repository into the `Halibut-Electronics` GitHub organization (e.g. `Halibut-Electronics/HaliKey-Pro-Configurator`).
 2. In GitHub repo settings → **Pages**, set **Source** to **GitHub Actions**.
@@ -89,31 +80,25 @@ WebSerial and WebMIDI are gated by browser Permissions Policy inside iframes. If
 Before publishing as an official Halibut Electronics tool, swap or wire the remaining placeholder/prototype pieces:
 
 ### 1. Official Firmware Flasher & Versioned Release Tree
-- The Firmware Flasher links in [index.html](../index.html) point to Halibut Electronics' unified MIDI + Pro updater at `https://halibut-electronics.github.io/HaliKey-Releases/flasher/` (which serves the universal RP2040 + RP2350 `firmware-current.uf2`, `built.js`, and `changelog.html`).
-- `ReleaseRegistry` ([src/release_registry.js](../src/release_registry.js)) automatically fetches `<releaseBaseUrl>/index.json` (plus `built.js`) and pulls `<releaseBaseUrl>/<version>/schema.json` whenever a device connects, showing an *"Update available"* banner when older firmware is detected. See [RELEASE_ARTIFACTS.md](RELEASE_ARTIFACTS.md) for the exact release-tree layout and `window.HALIKEY_CONFIG_BRANDING.releaseBaseUrl` override.
+- The Firmware Flasher links in [src/components/ConfiguratorView.astro](../src/components/ConfiguratorView.astro) and [src/components/Modals.astro](../src/components/Modals.astro) point to Halibut Electronics' unified MIDI + Pro updater at `https://halibut-electronics.github.io/HaliKey-Releases/flasher/` (which serves the universal RP2040 + RP2350 `firmware-current.uf2`, `current.json` with SHA-256, `built.js`, and `changelog.html`).
+- `ReleaseRegistry` ([src/lib/release_registry.ts](../src/lib/release_registry.ts)) automatically fetches `<releaseBaseUrl>/index.json` (plus `/flasher/current.json` and `built.js`) and pulls `<releaseBaseUrl>/<version>/schema.json` whenever a device connects, showing an *"Update available"* banner when older firmware is detected. See [RELEASE_ARTIFACTS.md](RELEASE_ARTIFACTS.md) for the exact release-tree layout and `window.HALIKEY_CONFIG_BRANDING.releaseBaseUrl` override.
 
 ### 2. Halibut Electronics Brand Assets & Fonts
-- **Fonts:** [index.html](../index.html) currently loads `Raleway` and `JetBrains Mono` from Google Fonts (`fonts.googleapis.com`). To eliminate third-party CDN calls (matching Halibut's self-hosted static ethos), bundle WOFF2 font files locally under `assets/fonts/` or use the site's self-hosted font stack.
-- **Logo & Favicon:** Add Halibut Electronics' official favicon (`cropped-Fish-512x512-clear`) and optionally swap the inline SVG fish mark in [index.html](../index.html) with the official vector artwork.
-- **Official vs. Unofficial branding switch:** By default, the app displays an **`Unofficial · N1RWJ`** header pill, top disclaimer banner, and community footer stating it is not affiliated with or endorsed by Halibut Electronics. When deployed officially by Halibut Electronics, load a one-line `branding.js` setting `window.HALIKEY_CONFIG_BRANDING = { official: true };` (matching the pattern in `SmittyHalibut/RPI_Uploader`) to hide the unofficial notice and switch to official Halibut Electronics branding without editing app code.
+- **Fonts:** [src/layouts/Layout.astro](../src/layouts/Layout.astro) currently loads `Raleway` and `JetBrains Mono` from Google Fonts (`fonts.googleapis.com`). To eliminate third-party CDN calls (matching Halibut's self-hosted static ethos), bundle WOFF2 font files locally under `public/assets/fonts/` or use the site's self-hosted font stack.
+- **Logo & Favicon:** Add Halibut Electronics' official favicon (`cropped-Fish-512x512-clear`) in `public/assets/` and optionally swap the inline SVG fish mark in [src/components/Header.astro](../src/components/Header.astro) with the official vector artwork.
+- **Official vs. Unofficial branding switch:** By default, the app displays an **`Unofficial · N1RWJ`** header pill, dismissible top disclaimer banner, and community footer stating it is not affiliated with or endorsed by Halibut Electronics. When deployed officially by Halibut Electronics, load a one-line `branding.js` setting `window.HALIKEY_CONFIG_BRANDING = { official: true };` (matching the pattern in `SmittyHalibut/RPI_Uploader`) to hide the unofficial notice and switch to official Halibut Electronics branding without editing app code.
 
-### 3. Production UX: Physical Device vs. Virtual Simulator
-- Right now, **Connect Virtual HaliKey Pro** sits next to **Connect over USB…** so you can exercise the full read/diff/write flow before hardware arrives.
-- For production visitors:
-  - Keep the **Interactive Simulator** tab prominent (it is an awesome interactive try-before-you-buy demo on the product page!).
-  - Consider labeling the virtual connection button **"Try Demo (Virtual HaliKey Pro)"** or moving it into a subtle helper link when a user doesn't have a unit plugged in yet, so owners immediately see **Connect over USB…** as the primary action.
-
-### 4. Starter Presets & Community Sharing
-- Review the starter presets in [src/presets_builtin.js](../src/presets_builtin.js) (currently using `n6mts` as the example callsign) or add an editable callsign field that substitutes into starter CW memories automatically.
-- Update the `$id` in [schemas/halikey-preset-v1.json](../schemas/halikey-preset-v1.json) and [schemas/release-schema-v1.json](../schemas/release-schema-v1.json) to match the final production URL where schemas are hosted.
-- Optionally add a URL hash / query-string preset loader (e.g. `?preset=<url>` or `#share=<base64>`) so operators on `halibut-electronics.groups.io` can share one-click preset links.
+### 3. Starter Presets & Community Sharing
+- Review the starter presets in [src/lib/presets_builtin.ts](../src/lib/presets_builtin.ts) (currently using `n6mts` as the example callsign) or add an editable callsign field that substitutes into starter CW memories automatically.
+- Update the `$id` in [schemas/release-schema-v1.json](../schemas/release-schema-v1.json) to match the final production URL where schemas are hosted.
+- Optionally add a URL hash / query-string preset loader (e.g. `?preset=<url>` or `#share=<base64>`) so operators on `halibut-electronics.groups.io` can share one-click `/dump` preset links.
 
 ---
 
 ## Verification Checklist Before Going Live
 
 - [ ] Hosted over HTTPS with valid TLS certificate.
-- [ ] `node --test tests/*.test.mjs` passes with golden `/show` and `/dump` fixtures from shipping firmware.
+- [ ] `mise run check` (`astro check`, `node --test tests/*.test.ts`, `astro build`) passes with golden `/show` and `/dump` fixtures from shipping firmware.
 - [ ] Tested live USB WebSerial connect → `/show` → `/dump` → edit → diff review → write → `/save` → read-back on macOS, Windows, and Linux in Chrome/Edge.
 - [ ] Tested graceful degradation in Safari and Firefox (offline presets, `/dump` export/import, and Interactive Simulator all work; clear notice shown for WebSerial).
 - [ ] Tested mobile/tablet viewport layout and light/dark theme contrast.

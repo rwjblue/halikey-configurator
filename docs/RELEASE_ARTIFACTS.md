@@ -206,7 +206,7 @@ When a user connects a physical unit over USB WebSerial:
 
 If you want the browser's **Interactive Simulator** to execute your **real compiled C/C++ firmware logic** (keyer state machine, CLI parser, `/show`, `/dump`, OLED menu, LEDs, PTT timing, boot-short check) for every release, add an Emscripten build target that compiles your firmware's hardware-independent logic against the tiny `sim_hal.h` shim below.
 
-The web app already includes the matching JavaScript bridge in [`src/sim/wasm_adapter.js`](../src/sim/wasm_adapter.js) implementing **ABI v1**.
+The web app already includes the matching TypeScript bridge in [`src/lib/sim/wasm_adapter.ts`](../src/lib/sim/wasm_adapter.ts) implementing **ABI v1**.
 
 ### Architecture Sketch
 
@@ -346,7 +346,7 @@ void sim_hal_oled_text(const char *top_left, const char *bottom_left, const char
 
 ### Drop-in `sim_hal.c` Emscripten Glue
 
-Your agent can drop these `EM_JS` wrappers straight into `sim/sim_hal.c` — they forward every hardware output cleanly into `Module.halikeyHal` (provided by [`src/sim/wasm_adapter.js`](../src/sim/wasm_adapter.js)):
+Your agent can drop these `EM_JS` wrappers straight into `sim/sim_hal.c` — they forward every hardware output cleanly into `Module.halikeyHal` (provided by [`src/lib/sim/wasm_adapter.ts`](../src/lib/sim/wasm_adapter.ts)):
 
 ```c
 #include "sim_hal.h"
@@ -456,4 +456,4 @@ This spec is designed to meet your firmware halfway. If your firmware:
 - wants a simpler polling C API instead of `EM_JS` callbacks (or C++ `embind`), or
 - already has an existing build script layout,
 
-just send over whatever format is most natural for your repo — updating [`src/release_registry.js`](../src/release_registry.js) and [`src/sim/wasm_adapter.js`](../src/sim/wasm_adapter.js) on the web side takes minutes.
+just send over whatever format is most natural for your repo — updating [`src/lib/release_registry.ts`](../src/lib/release_registry.ts) and [`src/lib/sim/wasm_adapter.ts`](../src/lib/sim/wasm_adapter.ts) on the web side takes minutes.

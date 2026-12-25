@@ -6,12 +6,12 @@ This document describes what is already wired up to talk to a real **HaliKey Pro
 
 | Subsystem | Current State | File(s) |
 | --- | --- | --- |
-| USB WebSerial transport | **Implemented** (`VID 0x2E8A`, `PID 0x10CD` Pro & `PID 0x10CC` MIDI/MIDI+ filter, 115200 baud, sequential command queue, idle-timeout framing, echo stripping) — **untested on physical hardware** | [src/transport.js](../src/transport.js) |
-| Virtual HaliKey Pro transport | **Implemented & tested** — in-browser behavioral simulator speaking the same `/command` interface so the UI can be exercised without hardware | [src/transport.js](../src/transport.js), [src/sim/virtual_device.js](../src/sim/virtual_device.js) |
-| `/dump` parser & emitter | **Implemented from User Guide** — needs golden transcript from real firmware | [src/cli_protocol.js](../src/cli_protocol.js) |
-| `/show` parser | **Best-effort regexes** — exact formatting of firmware/hardware/disabled-inputs lines needs verification on real firmware | [src/cli_protocol.js](../src/cli_protocol.js) |
-| Settings ranges, defaults & `/map` names | **Implemented from Sections 9 & 10.4** — a few User Guide edge cases need live confirmation (see below) | [src/model.js](../src/model.js) |
-| OLED menu & LED simulator | **Behavioral model** built from Sections 4.3–4.5 & 10.4 — needs side-by-side comparison with real OLED screens and timings | [src/sim/virtual_device.js](../src/sim/virtual_device.js), [src/panel_svg.js](../src/panel_svg.js) |
+| USB WebSerial transport | **Implemented** (`VID 0x2E8A`, `PID 0x10CD` / `0x10CC` filter, 115200 baud, sequential command queue, idle-timeout framing, echo stripping) — verified on HaliKey MIDI, pending Pro verification | [src/lib/transport.ts](../src/lib/transport.ts) |
+| Virtual HaliKey transport | **Implemented & tested** — in-browser behavioral simulator speaking the same `/command` interface so Practice Mode can be exercised without hardware | [src/lib/transport.ts](../src/lib/transport.ts), [src/lib/sim/virtual_device.ts](../src/lib/sim/virtual_device.ts) |
+| `/dump` parser & emitter | **Implemented from User Guide** — needs golden transcript from unified firmware | [src/lib/cli_protocol.ts](../src/lib/cli_protocol.ts) |
+| `/show` parser | **Best-effort regexes** — exact formatting of firmware/hardware/disabled-inputs lines needs verification on unified firmware | [src/lib/cli_protocol.ts](../src/lib/cli_protocol.ts) |
+| Settings ranges, defaults & `/map` names | **Implemented from Sections 9 & 10.4** — a few User Guide edge cases need live confirmation (see below) | [src/lib/model.ts](../src/lib/model.ts), [src/data/devices/](../src/data/devices/index.ts) |
+| OLED menu & LED simulator | **Behavioral model** built from Sections 4.3–4.5 & 10.4 — needs side-by-side comparison with real OLED screens and timings | [src/lib/sim/virtual_device.ts](../src/lib/sim/virtual_device.ts), [src/lib/panel_svg.ts](../src/lib/panel_svg.ts) |
 
 ---
 
@@ -41,9 +41,9 @@ Save the sanitized transcript as a fixture in `tests/` (for example `tests/fixtu
 
 ## Step 2: Verify `WebSerialTransport` Framing & Lifecycle
 
-Inspect [src/transport.js](../src/transport.js) against the live unit:
+Inspect [src/lib/transport.ts](../src/lib/transport.ts) against the live unit:
 
-1. **VID/PID filter (`USB_VID`, `USB_PID_PRO` in [src/model.js](../src/model.js)):**
+1. **VID/PID filter (`USB_VID`, `USB_PID_PRO` in [src/lib/model.ts](../src/lib/model.ts)):**
    - Verify the default `navigator.serial.requestPort({ filters: [...] })` picker shows the HaliKey Pro without needing *"Show all serial ports"*.
 2. **Response framing (`idleMs` / `maxWaitMs`):**
    - Currently `sendCommand()` waits for output to go quiet for `180 ms` (`220–240 ms` for `/show` and `/dump`).
@@ -52,7 +52,7 @@ Inspect [src/transport.js](../src/transport.js) against the live unit:
    - Check each command's response for the firmware's error prefix/pattern and halt or flag failed commands during "Write to HaliKey Pro" before sending `/save`.
 4. **`/reboot` and `/wipe` USB re-enumeration:**
    - Verify whether `/reboot` and `/wipe` drop the USB CDC port immediately.
-   - Update `btn-device-reboot` and `btn-device-wipe` in [src/ui_configurator.js](../src/ui_configurator.js) so a disconnect triggered by `/reboot` or `/wipe` shows a friendly *"HaliKey Pro is rebooting — reconnect once it finishes starting up"* message rather than an unexpected disconnect error.
+   - Update `btn-device-reboot` and `btn-device-wipe` in [src/lib/ui/configurator.ts](../src/lib/ui/configurator.ts) so a disconnect triggered by `/reboot` or `/wipe` shows a friendly *"HaliKey is rebooting — reconnect once it finishes starting up"* message rather than an unexpected disconnect error.
 5. **Read-back verification after write:**
    - Confirm that writing a diff (including simultaneous `wpmmin` + `wpmmax` changes, Farnsworth `/wpm [char] [word]`, `/weights`, `/map`, and `/msg 1 ""` clearing) results in zero remaining diff on the automatic `/dump` read-back.
 
@@ -60,10 +60,10 @@ Inspect [src/transport.js](../src/transport.js) against the live unit:
 
 ## Step 3: Resolve User Guide Ambiguities Against Live Firmware
 
-Verify each of these items on real hardware and update [src/model.js](../src/model.js), [src/cli_protocol.js](../src/cli_protocol.js), and [src/sim/virtual_device.js](../src/sim/virtual_device.js) to match:
+Verify each of these items on real hardware and update [src/lib/model.ts](../src/lib/model.ts), [src/lib/cli_protocol.ts](../src/lib/cli_protocol.ts), and [src/lib/sim/virtual_device.ts](../src/lib/sim/virtual_device.ts) to match:
 
 1. **`paddle-sleeve` factory default:**
-   - User Guide Section 9 (p. 19) lists `paddle-sleeve` default as `none`; Section 10.8 (p. 26) lists `PTT`. Update `DIGITAL_INPUTS` in `src/model.js` to match actual firmware `/map defaults`.
+   - User Guide Section 9 (p. 19) lists `paddle-sleeve` default as `none`; Section 10.8 (p. 26) lists `PTT`. Update `DIGITAL_INPUTS` in `src/lib/model.ts` to match actual firmware `/map defaults`.
 2. **`/map` input & action identifiers:**
    - Confirm exact spelling of all 14 inputs (`button-1`..`4`, `paddle-tip/ring/sleeve`, `ptt-tip/ring/sleeve`, `ohis-ptt`, `usb-knob`, `morse-knob`, `speed-knob`) and all actions (`left-paddle`, `right-paddle`, `straight-key`, `ptt`, `msg1`..`msg4`, `none`, `usb-volume`, `morse-volume`, `speed`).
 3. **`/weights` numeric format & bounds:**
@@ -83,8 +83,8 @@ Verify each of these items on real hardware and update [src/model.js](../src/mod
 
 Once real hardware is running beside the browser:
 
-- **OLED screens:** Compare the real 128×32 OLED layout during boot (first 5s), idle, scrolling message playback, `Inputs disabled:` warning (first 60s), and each level of the `Hold 1+4` menu (`Keyer`, `Audio`, `PTT`, `Device`). Adjust [src/panel_svg.js](../src/panel_svg.js) and `getOledState()` in [src/sim/virtual_device.js](../src/sim/virtual_device.js).
-- **Menu step sizes:** Verify the increment/decrement steps in the OLED menu for `Tone`, `Lead`, `Hang`, `Brightness`, and `Menu timeout` (`MENU_TREE` in `src/sim/virtual_device.js`).
+- **OLED screens:** Compare the real 128×32 OLED layout during boot (first 5s), idle, scrolling message playback, `Inputs disabled:` warning (first 60s), and each level of the `Hold 1+4` menu (`Keyer`, `Audio`, `PTT`, `Device`). Adjust [src/lib/panel_svg.ts](../src/lib/panel_svg.ts) and `getOledState()` in [src/lib/sim/virtual_device.ts](../src/lib/sim/virtual_device.ts).
+- **Menu step sizes:** Verify the increment/decrement steps in the OLED menu for `Tone`, `Lead`, `Hang`, `Brightness`, and `Menu timeout` (`MENU_TREE` in `src/lib/sim/virtual_device.ts`).
 - **LED behavior:** Confirm exact `Tx` RGB mixing, startup R→G→B timing, `/save` purple pulse duration, and `Msgs 1–4` flash durations.
 - **Real hardware WebMIDI test:** Connect a physical HaliKey Pro to the browser and verify its MoMIDI Notes `20`/`21`/`30`/`31` in the Simulator's **Connect USB MIDI Key** path.
 
@@ -94,6 +94,6 @@ Once real hardware is running beside the browser:
 
 `NetKeyer/MoMIDI-Spec` v0.1 assigned Halibut Electronics SysEx Manufacturer ID `0x02`. Because iOS/iPadOS browsers and apps cannot access USB CDC serial ports, if HaliKey Pro firmware adds a SysEx configuration protocol in the future:
 
-- Implement a `WebMidiSysExTransport` subclassing `BaseTransport` in [src/transport.js](../src/transport.js).
+- Implement a `WebMidiSysExTransport` subclassing `BaseTransport` in [src/lib/transport.ts](../src/lib/transport.ts).
 - Expose `sendCommand()` / `readDeviceState()` over `MIDIAccess` (`sysex: true`) using `0xF0 0x02 <product_id> ... 0xF7`.
 - The Configurator UI, preset model, diff engine, and validation code require **zero changes** because all device I/O flows through the `BaseTransport` interface.

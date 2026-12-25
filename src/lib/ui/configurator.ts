@@ -10,7 +10,6 @@ import {
   KNOB_INPUT_IDS,
   MESSAGE_SLOTS,
   PRESET_MAX_BYTES,
-  VOLUME_MODES,
   collectConfigWarnings,
   countIncludedItems,
   createDefaultMappings,
@@ -23,7 +22,6 @@ import {
   getDeviceSettingDefs,
   resolveEffectiveConfig,
   validatePreset,
-  valuesEqual,
 } from "../model.ts";
 import {
   computeDiff,
@@ -31,7 +29,6 @@ import {
   serializeDumpScript,
 } from "../cli_protocol.ts";
 import { getBuiltinPresetsForDevice } from "../presets_builtin.ts";
-import { COMMON_PROSIGNS, encodeMorseDisplay, estimateMessageDurationMs } from "../sim/morse.ts";
 import { createHardwarePanel } from "../panel_svg.ts";
 import { renderTrrsDiagrams } from "../trrs_diagram.ts";
 import {
@@ -40,17 +37,10 @@ import {
   getAuthorizedHaliKeyPorts,
   isWebSerialSupported,
 } from "../transport.ts";
-import {
-  DEFAULT_UF2_URL,
-  fetchUf2Binary,
-  isFlasherSupported,
-  pickAndEnterBootselStandalone,
-  pickBootloaderDrive,
-  supportsBootselCommand,
-  validateUf2ForChip,
-  writeUf2ToDrive,
-} from "../flasher.ts";
-
+import { initFlasherModal } from "./flasher_modal.ts";
+import { renderMappingGrid as renderMappingGridView } from "./mapping_grid.ts";
+import { renderMessagesEditor } from "./messages_editor.ts";
+import { renderCategorySettings as renderCategorySettingsView } from "./settings_form.ts";
 import {
   deleteSavedPresetFromStorage,
   listSavedPresetsFromStorage,
@@ -578,382 +568,54 @@ export function initConfigurator({
   }
 
   function renderMappingGrid(container, inputs, actionsList, effective) {
-    container.textContent = "";
-    for (const inp of inputs) {
-      const included = Object.prototype.hasOwnProperty.call(draft.mappings, inp.id);
-      const val = included ? draft.mappings[inp.id] : effective.mappings[inp.id];
-      const changed = Boolean(
-        deviceConfig &&
-        deviceConfig.device === activeDeviceId() &&
-        included &&
-        draft.mappings[inp.id] !== deviceConfig.mappings[inp.id]
-      );
-
-      const card = document.createElement("div");
-      card.className = `map-item${included ? "" : " is-omitted"}${changed ? " is-changed" : ""}${focusedInputId === inp.id ? " is-focused" : ""}`;
-
-      const head = document.createElement("div");
-      head.className = "map-item-head";
-
-      const left = document.createElement("div");
-      const lbl = document.createElement("div");
-      lbl.className = "map-item-label";
-      lbl.textContent = inp.label;
-      const meta = document.createElement("div");
-      meta.className = "map-item-contact";
-      meta.textContent = inp.contact ? `${inp.id} · ${inp.contact}` : inp.id;
-      left.append(lbl, meta);
-
-      const incLabel = document.createElement("label");
-      incLabel.className = "inline-check small partial-include-toggle";
-      incLabel.title = "Include this mapping in the preset";
-      const inc = document.createElement("input");
-      inc.type = "checkbox";
-      inc.checked = included;
-      inc.addEventListener("change", () => {
-        if (inc.checked) includeMapping(inp.id, val);
-        else omitMapping(inp.id);
-      });
-      incLabel.append(inc, document.createTextNode(included ? "Included" : "Leave alone"));
-      head.append(left, incLabel);
-
-      const sel = document.createElement("select");
-      sel.className = "select";
-      sel.setAttribute("aria-label", `Action for ${inp.label}`);
-      for (const act of actionsList) {
-        const opt = document.createElement("option");
-        opt.value = act.id;
-        opt.textContent = act.label;
-        sel.append(opt);
-      }
-      sel.value = val;
-      sel.addEventListener("change", () => includeMapping(inp.id, sel.value));
-
-      card.append(head, sel);
-      if (changed) {
-        const note = document.createElement("div");
-        note.className = "small muted";
-        note.textContent = `Device: ${deviceConfig.mappings[inp.id]}`;
-        card.append(note);
-      }
-      container.append(card);
-    }
+    renderMappingGridView(container, inputs, actionsList, effective, {
+      draft,
+      deviceConfig,
+      activeDeviceId: activeDeviceId(),
+      focusedInputId,
+      onInclude: includeMapping,
+      onOmit: omitMapping,
+    });
   }
 
   function renderCategorySettings(category, container, effective) {
-    container.textContent = "";
-    const profile = activeProfile();
-    const defs = activeSettingDefs().filter((d) => d.category === category);
-    for (const def of defs) {
-      const included = Object.prototype.hasOwnProperty.call(draft.settings, def.key);
-      const val = included ? draft.settings[def.key] : effective.settings[def.key];
-      const changed = Boolean(
-        deviceConfig &&
-        deviceConfig.device === profile.id &&
-        included &&
-        !valuesEqual(draft.settings[def.key], deviceConfig.settings[def.key])
-      );
-
-      const card = document.createElement("div");
-      card.className = `setting-card${included ? "" : " is-omitted"}${changed ? " is-changed" : ""}`;
-
-      const head = document.createElement("div");
-      head.className = "setting-card-head";
-
-      const titleWrap = document.createElement("div");
-      const title = document.createElement("div");
-      title.className = "setting-title";
-      title.textContent = def.label;
-      const meta = document.createElement("div");
-      meta.className = "setting-meta";
-      meta.textContent = profile.hasOled && def.menu ? `${def.command} · ${def.menu}` : `${def.command} · Serial CLI`;
-      titleWrap.append(title, meta);
-
-      const incLabel = document.createElement("label");
-      incLabel.className = "inline-check small partial-include-toggle";
-      const inc = document.createElement("input");
-      inc.type = "checkbox";
-      inc.checked = included;
-      inc.addEventListener("change", () => {
-        if (inc.checked) includeSetting(def.key, val);
-        else omitSetting(def.key);
-      });
-      incLabel.append(inc, document.createTextNode(included ? "Included" : "Leave alone"));
-      head.append(titleWrap, incLabel);
-
-      const ctrlRow = document.createElement("div");
-      ctrlRow.className = "setting-control-row";
-
-      if (def.type === "enum") {
-        const sel = document.createElement("select");
-        sel.className = "select";
-        sel.setAttribute("aria-label", def.label);
-        const list = def.key === "mode" ? KEYER_MODES : VOLUME_MODES;
-        for (const item of list) {
-          const opt = document.createElement("option");
-          opt.value = item.id;
-          opt.textContent = item.label;
-          sel.append(opt);
-        }
-        sel.value = val;
-        sel.addEventListener("change", () => includeSetting(def.key, sel.value));
-        ctrlRow.append(sel);
-      } else if (def.type === "bool") {
-        const toggleLabel = document.createElement("label");
-        toggleLabel.className = "inline-check";
-        const chk = document.createElement("input");
-        chk.type = "checkbox";
-        chk.checked = Boolean(val);
-        chk.addEventListener("change", () => includeSetting(def.key, chk.checked));
-        toggleLabel.append(chk, document.createTextNode(val ? "Enabled (On)" : "Disabled (Off)"));
-        ctrlRow.append(toggleLabel);
-      } else if (def.type === "int") {
-        const num = document.createElement("input");
-        num.type = "number";
-        num.className = "input mono";
-        num.min = String(def.min);
-        num.max = String(def.max);
-        num.step = "1";
-        num.value = String(val);
-        num.setAttribute("aria-label", def.label);
-        num.addEventListener("change", () => {
-          let n = Math.round(Number(num.value));
-          if (!Number.isFinite(n)) return;
-          n = Math.max(def.min, Math.min(def.max, n));
-          if (def.key === "wpmmin" && effective.settings.wpmmax !== undefined && n >= effective.settings.wpmmax) {
-            n = effective.settings.wpmmax - 1;
-          }
-          if (def.key === "wpmmax" && effective.settings.wpmmin !== undefined && n <= effective.settings.wpmmin) {
-            n = effective.settings.wpmmin + 1;
-          }
-          includeSetting(def.key, n);
-        });
-        ctrlRow.append(num);
-        if (def.unit) {
-          const u = document.createElement("span");
-          u.className = "small muted mono";
-          u.textContent = `${def.unit} (${def.min}–${def.max})`;
-          ctrlRow.append(u);
-        }
-      } else if (def.type === "nullableInt") {
-        const num = document.createElement("input");
-        num.type = "number";
-        num.className = "input mono";
-        num.min = String(def.min);
-        num.max = String(effective.settings.wpm);
-        num.placeholder = "Standard (off)";
-        num.value = val === null || val === undefined ? "" : String(val);
-        num.setAttribute("aria-label", def.label);
-        num.addEventListener("change", () => {
-          if (num.value.trim() === "") {
-            includeSetting(def.key, null);
-            return;
-          }
-          let n = Math.round(Number(num.value));
-          if (!Number.isFinite(n)) return;
-          n = Math.max(def.min, Math.min(effective.settings.wpm, n));
-          includeSetting(def.key, n);
-        });
-        const clearBtn = document.createElement("button");
-        clearBtn.type = "button";
-        clearBtn.className = "btn btn-ghost btn-sm";
-        clearBtn.textContent = "Off";
-        clearBtn.addEventListener("click", () => includeSetting(def.key, null));
-        ctrlRow.append(num, clearBtn);
-      } else if (def.type === "debounce") {
-        const modeSel = document.createElement("select");
-        modeSel.className = "select";
-        modeSel.innerHTML = `<option value="auto">Auto</option><option value="manual">Manual (ms)</option>`;
-        modeSel.value = val === "auto" ? "auto" : "manual";
-        const num = document.createElement("input");
-        num.type = "number";
-        num.className = "input mono";
-        num.min = "0";
-        num.max = "50";
-        num.value = val === "auto" ? "5" : String(val);
-        num.hidden = val === "auto";
-        modeSel.addEventListener("change", () => {
-          if (modeSel.value === "auto") includeSetting("debounce", "auto");
-          else includeSetting("debounce", Math.max(0, Math.min(50, Math.round(Number(num.value) || 5))));
-        });
-        num.addEventListener("change", () => {
-          const n = Math.max(0, Math.min(50, Math.round(Number(num.value) || 0)));
-          includeSetting("debounce", n);
-        });
-        ctrlRow.append(modeSel, num);
-      } else if (def.type === "weights") {
-        const grid = document.createElement("div");
-        grid.className = "weights-inputs";
-        const fields = [
-          { sub: "dah", label: "Dah", min: 1, max: 10 },
-          { sub: "charSpace", label: "Char space", min: 1, max: 20 },
-          { sub: "wordSpace", label: "Word space", min: 1, max: 30 },
-        ];
-        for (const f of fields) {
-          const fl = document.createElement("label");
-          fl.textContent = f.label;
-          const inp = document.createElement("input");
-          inp.type = "number";
-          inp.className = "input mono";
-          inp.step = "0.1";
-          inp.min = String(f.min);
-          inp.max = String(f.max);
-          inp.value = String(val[f.sub]);
-          inp.addEventListener("change", () => {
-            const n = Number(inp.value);
-            if (!Number.isFinite(n)) return;
-            const next = { ...val, [f.sub]: Math.max(f.min, Math.min(f.max, n)) };
-            includeSetting("weights", next);
-          });
-          fl.append(inp);
-          grid.append(fl);
-        }
-        ctrlRow.append(grid);
-      }
-
-      const help = document.createElement("div");
-      help.className = "small muted";
-      help.textContent = def.help;
-
-      card.append(head, ctrlRow, help);
-      container.append(card);
-    }
+    renderCategorySettingsView(category, container, effective, {
+      profile: activeProfile(),
+      settingDefs: activeSettingDefs(),
+      draft,
+      deviceConfig,
+      onInclude: includeSetting,
+      onOmit: omitSetting,
+    });
   }
 
   function renderMessages(effective) {
-    const profile = activeProfile();
-    const container = $("messages-editor");
-    container.textContent = "";
-    const isLegacy = Boolean(transport?.connected && deviceShowInfo?.legacyFirmware);
-
-    for (const slot of MESSAGE_SLOTS) {
-      const included = Object.prototype.hasOwnProperty.call(draft.messages, slot);
-      const text = included ? draft.messages[slot] : (effective.messages[slot] || "");
-      const changed = Boolean(
-        deviceConfig &&
-        deviceConfig.device === profile.id &&
-        included &&
-        (draft.messages[slot] || "").trim() !== (deviceConfig.messages[slot] || "").trim()
-      );
-
-      const card = document.createElement("div");
-      card.className = `msg-card${included ? "" : " is-omitted"}${changed ? " is-changed" : ""}`;
-
-      const head = document.createElement("div");
-      head.className = "row spread";
-      const durMs = estimateMessageDurationMs(text, effective.settings);
-      const durSec = durMs > 0 ? `${(durMs / 1000).toFixed(1)}s @ ${effective.settings.wpm} WPM` : "Empty";
-      const title = document.createElement("div");
-      title.innerHTML = `<strong>Message ${slot}</strong> <span class="small muted mono">(/msg ${slot} · ${durSec})</span>`;
-
-      const incLabel = document.createElement("label");
-      incLabel.className = "inline-check small partial-include-toggle";
-      const inc = document.createElement("input");
-      inc.type = "checkbox";
-      inc.checked = included;
-      inc.addEventListener("change", () => {
-        if (inc.checked) includeMessage(slot, text);
-        else omitMessage(slot);
-      });
-      incLabel.append(inc, document.createTextNode(included ? "Included" : "Leave alone"));
-      head.append(title, incLabel);
-
-      const inputRow = document.createElement("div");
-      inputRow.className = "row";
-      const inp = document.createElement("input");
-      inp.type = "text";
-      inp.className = "input mono";
-      inp.style.flex = "1 1 280px";
-      inp.maxLength = 256;
-      inp.placeholder = `e.g. cq pota de n6mts n6mts k`;
-      inp.value = text;
-      inp.addEventListener("input", () => {
-        draft.messages[slot] = inp.value;
+    renderMessagesEditor($("messages-editor"), effective, {
+      profile: activeProfile(),
+      draft,
+      deviceConfig,
+      isLegacy: Boolean(transport?.connected && deviceShowInfo?.legacyFirmware),
+      connected: Boolean(transport?.connected),
+      busy,
+      audioEngine,
+      onInputEdit: (slot, value) => {
+        draft.messages[slot] = value;
         draftDirty = true;
         draftOrigin = "edited";
         saveCurrentDraftSlot();
-        morseBox.textContent = inp.value.trim() ? encodeMorseDisplay(inp.value) : "(empty)";
         renderHeaderAndPresets();
         renderDiffBar();
-      });
-
-      const playLocalBtn = document.createElement("button");
-      playLocalBtn.type = "button";
-      playLocalBtn.className = "btn btn-secondary btn-sm";
-      playLocalBtn.textContent = "Preview audio";
-      playLocalBtn.disabled = !text.trim();
-      playLocalBtn.addEventListener("click", () => {
-        audioEngine.previewMessage(inp.value, {
-          ...effective.settings,
-          tone: effective.settings.tone ?? 600,
-          ramp: effective.settings.ramp ?? 5,
-        });
-      });
-
-      inputRow.append(inp, playLocalBtn);
-
-      if (profile.hasAudio) {
-        const devPlayBtn = document.createElement("button");
-        devPlayBtn.type = "button";
-        devPlayBtn.className = "btn btn-ghost btn-sm";
-        devPlayBtn.textContent = "/playmsg";
-        devPlayBtn.title = "Play this message in connected HaliKey Pro headphones (does not key MIDI)";
-        devPlayBtn.disabled = !transport?.connected || busy || isLegacy;
-        devPlayBtn.addEventListener("click", async () => {
-          try {
-            await transport.sendCommand(`/playmsg ${slot}`);
-          } catch (err) {
-            setConnStatus("", err.message);
-          }
-        });
-        inputRow.append(devPlayBtn);
-      }
-
-      const devSendBtn = document.createElement("button");
-      devSendBtn.type = "button";
-      devSendBtn.className = "btn btn-ghost btn-sm";
-      devSendBtn.textContent = "/sendmsg";
-      devSendBtn.title = `Send Message ${slot} over MIDI Note 30 on connected ${profile.name}`;
-      devSendBtn.disabled = !transport?.connected || busy || isLegacy;
-      devSendBtn.addEventListener("click", async () => {
+      },
+      onInclude: includeMessage,
+      onOmit: omitMessage,
+      onSendCommand: async (cmd) => {
         try {
-          await transport.sendCommand(`/sendmsg ${slot}`);
-        } catch (err) {
+          await transport.sendCommand(cmd);
+        } catch (err: any) {
           setConnStatus("", err.message);
         }
-      });
-      inputRow.append(devSendBtn);
-
-      const clearBtn = document.createElement("button");
-      clearBtn.type = "button";
-      clearBtn.className = "btn btn-ghost btn-sm";
-      clearBtn.textContent = "Clear";
-      clearBtn.addEventListener("click", () => includeMessage(slot, ""));
-      inputRow.append(clearBtn);
-
-      // Prosign helper chips
-      const chips = document.createElement("div");
-      chips.className = "prosign-chips";
-      for (const ps of COMMON_PROSIGNS) {
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "chip-btn";
-        chip.textContent = ps.label;
-        chip.title = `Insert ${ps.token} — ${ps.meaning}`;
-        chip.addEventListener("click", () => {
-          const next = (inp.value ? inp.value.trimEnd() + " " : "") + ps.token;
-          includeMessage(slot, next);
-        });
-        chips.append(chip);
-      }
-
-      const morseBox = document.createElement("div");
-      morseBox.className = "msg-morse-preview";
-      morseBox.textContent = text.trim() ? encodeMorseDisplay(text) : "(empty)";
-
-      card.append(head, inputRow, chips, morseBox);
-      container.append(card);
-    }
+      },
+    });
   }
 
   function renderDiffBar() {
@@ -1840,165 +1502,21 @@ export function initConfigurator({
   });
 
   // --- Built-in UF2 Firmware Updater Modal ---
-  let flasherDrive = null;
-  let flasherUf2 = null;
-
-  function logFlasher(line) {
-    const el = $("flasher-log");
-    const ts = new Date().toLocaleTimeString();
-    el.textContent += `[${ts}] ${line}\n`;
-    el.scrollTop = el.scrollHeight;
-  }
-
-  function updateFlasherButtons() {
-    $("btn-flasher-write").disabled = !(flasherDrive && flasherUf2);
-  }
-
-  async function loadLatestUf2() {
-    $("flasher-error").textContent = "";
-    $("flasher-uf2-badge").textContent = "Fetching…";
-    try {
-      const uf2Url = activeReleaseEntry()?.schema?.artifacts?.uf2 || DEFAULT_UF2_URL;
-      const expectedSha256 = uf2Url === DEFAULT_UF2_URL
-        ? (releaseRegistry?.getCurrentManifest?.()?.sha256 || null)
-        : null;
-      flasherUf2 = await fetchUf2Binary(uf2Url, { onLog: logFlasher, expectedSha256 });
-      const sizeKb = (flasherUf2.arrayBuffer.byteLength / 1024).toFixed(0);
-      $("flasher-uf2-badge").textContent = flasherUf2.sha256Verified
-        ? `${flasherUf2.name} (${sizeKb} KiB · SHA-256 ✓)`
-        : `${flasherUf2.name} (${sizeKb} KiB)`;
-      $("flasher-uf2-badge").className = "badge badge-accent";
-    } catch (err) {
-      flasherUf2 = null;
-      $("flasher-uf2-badge").textContent = "Fetch failed";
-      $("flasher-uf2-badge").className = "badge";
-      $("flasher-error").textContent = err?.message || "Could not download latest UF2. You can still load a local .uf2 file.";
-    }
-    updateFlasherButtons();
-  }
-
-  function openFirmwareFlasher() {
-    flasherDrive = null;
-    $("flasher-log").textContent = "";
-    $("flasher-error").textContent = "";
-    $("flasher-step-1").classList.remove("is-done");
-    $("flasher-step-2").classList.remove("is-done");
-    $("flasher-step-3").classList.remove("is-done");
-    $("flasher-bootsel-badge").textContent = transport?.kind === "webserial" ? `Connected (${transport.label})` : "Pick port";
-    $("flasher-drive-badge").textContent = "Not picked";
-    $("flasher-drive-badge").className = "badge";
-    const latest = releaseRegistry?.getLatestVersion?.() || "2026-12-21.0";
-    $("flasher-subtitle").innerHTML = `Latest unified firmware: <code>${latest}</code> — one <code>.uf2</code> works on HaliKey MIDI, MIDI+, and Pro (Chrome/Edge desktop).`;
-
-    if (!isFlasherSupported()) {
-      $("flasher-error").textContent = "Built-in USB drive writing requires Chrome or Edge on desktop. You can still download the .uf2 and drag-and-drop it onto the RPI-RP2 / RP2350 drive manually.";
-    }
-
-    $("dialog-firmware-flasher").showModal();
-    if (!flasherUf2) {
-      loadLatestUf2();
-    } else {
-      updateFlasherButtons();
-    }
-  }
-
-  $("btn-intro-flasher").addEventListener("click", openFirmwareFlasher);
-  $("btn-open-flasher").addEventListener("click", openFirmwareFlasher);
-  $("btn-flasher-close").addEventListener("click", () => $("dialog-firmware-flasher").close());
-  $("btn-flasher-refetch").addEventListener("click", loadLatestUf2);
-
-  $("btn-flasher-bootsel").addEventListener("click", async () => {
-    $("flasher-error").textContent = "";
-    $("flasher-bootsel-badge").textContent = "Rebooting…";
-    try {
-      if (transport?.kind === "webserial" && transport.connected) {
-        const useCmd = !deviceShowInfo?.legacyFirmware && supportsBootselCommand(deviceShowInfo?.firmware);
-        await transport.enterBootsel({ useCommand: useCmd, onLog: logFlasher });
-      } else {
-        await pickAndEnterBootselStandalone({
-          onLog: logFlasher,
-          showAllPorts: $("chk-show-all-ports").checked,
-        });
-      }
-      $("flasher-bootsel-badge").textContent = "Sent — check for drive";
-      $("flasher-bootsel-badge").className = "badge badge-accent";
-      $("flasher-step-1").classList.add("is-done");
-    } catch (err) {
-      $("flasher-bootsel-badge").textContent = "Retry";
-      $("flasher-error").textContent = err?.message || "Could not trigger bootloader mode.";
-    }
+  const flasherModal = initFlasherModal({
+    getTransport: () => transport,
+    getDeviceShowInfo: () => deviceShowInfo,
+    getActiveReleaseEntry: activeReleaseEntry,
+    releaseRegistry,
+    getShowAllPorts: () => Boolean($("chk-show-all-ports")?.checked),
+    setConnStatus,
   });
-
-  $("btn-flasher-pick-drive").addEventListener("click", async () => {
-    $("flasher-error").textContent = "";
-    try {
-      const picked = await pickBootloaderDrive({ onLog: logFlasher });
-      flasherDrive = picked;
-      const label = picked.chip === "rp2350"
-        ? "RP2350 (HaliKey Pro)"
-        : picked.chip === "rp2040"
-          ? "RPI-RP2 (HaliKey MIDI)"
-          : picked.verified ? "Bootloader drive" : "Unverified folder";
-      $("flasher-drive-badge").textContent = picked.verified ? `${label} ✓` : `${label} (no INFO_UF2.TXT)`;
-      $("flasher-drive-badge").className = picked.verified ? "badge badge-accent" : "badge";
-      $("flasher-step-2").classList.toggle("is-done", picked.verified);
-      if (!picked.verified) {
-        $("flasher-error").textContent = "Selected folder does not contain INFO_UF2.TXT. Pick the root of the RPI-RP2 or RP2350 USB drive.";
-      }
-      updateFlasherButtons();
-    } catch (err) {
-      if (err?.name !== "AbortError") {
-        $("flasher-error").textContent = err?.message || "Drive selection failed.";
-      }
-    }
-  });
-
-  $("btn-flasher-local-uf2").addEventListener("click", () => $("file-flasher-uf2").click());
-  $("file-flasher-uf2").addEventListener("change", async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    $("flasher-error").textContent = "";
-    try {
-      const buf = await file.arrayBuffer();
-      const check = validateUf2ForChip(buf, flasherDrive?.chip || null);
-      if (!check.ok) throw new Error(check.error);
-      flasherUf2 = { arrayBuffer: buf, name: file.name, families: check.families };
-      $("flasher-uf2-badge").textContent = `${file.name} (${(buf.byteLength / 1024).toFixed(0)} KiB)`;
-      $("flasher-uf2-badge").className = "badge badge-accent";
-      logFlasher(`Loaded local UF2: ${file.name} (${(buf.byteLength / 1024).toFixed(1)} KiB).`);
-    } catch (err) {
-      $("flasher-error").textContent = err?.message || "Invalid UF2 file.";
-    }
-    updateFlasherButtons();
-  });
-
-  $("btn-flasher-write").addEventListener("click", async () => {
-    if (!flasherDrive || !flasherUf2) return;
-    $("flasher-error").textContent = "";
-    $("btn-flasher-write").disabled = true;
-    try {
-      await writeUf2ToDrive({
-        dirHandle: flasherDrive.dirHandle,
-        chip: flasherDrive.chip,
-        arrayBuffer: flasherUf2.arrayBuffer,
-        filename: flasherUf2.name,
-        onLog: logFlasher,
-      });
-      $("flasher-step-3").classList.add("is-done");
-      setConnStatus("Firmware update written! Click Connect over USB… once your HaliKey finishes rebooting.");
-    } catch (err) {
-      $("flasher-error").textContent = err?.message || "Write failed.";
-    } finally {
-      updateFlasherButtons();
-    }
-  });
+  const openFirmwareFlasher = () => flasherModal.open();
 
   // Try draft directly in Simulator
   $("btn-try-in-sim").addEventListener("click", () => {
     const devId = activeDeviceId();
     if (virtualDevice.deviceModel !== devId) {
-      virtualDevice.setDeviceModel(devId, performance.now());
+      virtualDevice.setDeviceModel(devId, { now: performance.now() });
     }
     const eff = getEffectiveConfig();
     const script = serializeDumpScript(eff, {
