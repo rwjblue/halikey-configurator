@@ -462,29 +462,38 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
     }
   }
 
-  // Infer device model if not explicitly provided
-  let inferredDevice = deviceId;
+  // Infer device model if not explicitly provided, distinguishing explicit vs ambiguous dumps
+  const PRO_ONLY_SETTINGS = ["mode", "wpmmin", "wpmmax", "amemory", "swmsg", "tone", "sidetone", "ramp", "volmode", "menutimeout"];
+  const PRO_ONLY_INPUTS = ["ptt-tip", "ptt-ring", "ptt-sleeve", "ohis-ptt", "button-1", "button-2", "button-3", "button-4", "usb-knob", "morse-knob", "speed-knob"];
+
+  let inferredDevice = deviceId || null;
+  let inferredConfidence = deviceId ? "explicit" : "ambiguous";
   if (!inferredDevice) {
-    if (
-      Object.prototype.hasOwnProperty.call(settings, "mode") ||
-      Object.prototype.hasOwnProperty.call(settings, "tone") ||
-      Object.prototype.hasOwnProperty.call(mappings, "ptt-tip") ||
-      Object.prototype.hasOwnProperty.call(mappings, "button-1")
-    ) {
+    const hasExplicitFarnsworth =
+      Object.prototype.hasOwnProperty.call(settings, "wordWpm") && settings.wordWpm !== null;
+    const hasProOnly =
+      hasExplicitFarnsworth ||
+      PRO_ONLY_SETTINGS.some((k) => Object.prototype.hasOwnProperty.call(settings, k)) ||
+      PRO_ONLY_INPUTS.some((k) => Object.prototype.hasOwnProperty.call(mappings, k));
+    if (hasProOnly) {
       inferredDevice = "pro";
+      inferredConfidence = "explicit";
     } else if (Object.prototype.hasOwnProperty.call(settings, "ptttip")) {
       inferredDevice = "midi";
+      inferredConfidence = "explicit";
     } else if (Object.prototype.hasOwnProperty.call(mappings, "paddle-sleeve")) {
       inferredDevice = "midi-plus";
+      inferredConfidence = "explicit";
     } else {
-      inferredDevice = "pro";
+      inferredDevice = null;
+      inferredConfidence = "ambiguous";
     }
   }
 
   return {
     preset: {
       schema: PRESET_SCHEMA,
-      device: inferredDevice,
+      device: inferredDevice || "pro",
       name,
       description,
       settings,
@@ -492,6 +501,7 @@ export function parseDumpText(text, { name = "Imported /dump", description = "Im
       messages,
     },
     inferredDevice,
+    inferredConfidence,
     deviceId: parsedDeviceId,
     recognizedCount,
     warnings,

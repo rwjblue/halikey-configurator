@@ -158,6 +158,7 @@ test("parseDumpText round-trips serializeDumpScript cleanly for Pro and MIDI", (
   const parsed = parseDumpText(script + "\n/map paddles-sleeve ptt\n");
   assert.equal(parsed.warnings.length, 0);
   assert.equal(parsed.inferredDevice, "pro");
+  assert.equal(parsed.inferredConfidence, "explicit");
   const resolved = resolveEffectiveConfig(parsed.preset, createFactoryConfig("pro"));
   assert.equal(resolved.settings.mode, "a");
   assert.equal(resolved.settings.wpm, 24);
@@ -173,7 +174,20 @@ test("parseDumpText round-trips serializeDumpScript cleanly for Pro and MIDI", (
   const midiDump = parseDumpText("/wpm 22\n/ptttip off\n/map paddle-tip straight-key\n/msg 1 cq de n6mts k\n");
   assert.equal(midiDump.warnings.length, 0);
   assert.equal(midiDump.inferredDevice, "midi");
+  assert.equal(midiDump.inferredConfidence, "explicit");
   assert.equal(midiDump.preset.settings.ptttip, false);
+
+  const midiPlusDump = parseDumpText("/wpm 22\n/map paddle-sleeve ptt\n");
+  assert.equal(midiPlusDump.warnings.length, 0);
+  assert.equal(midiPlusDump.inferredDevice, "midi-plus");
+  assert.equal(midiPlusDump.inferredConfidence, "explicit");
+
+  const ambiguousDump = parseDumpText("/wpm 24\n/msg 1 cq test\n");
+  assert.equal(ambiguousDump.warnings.length, 0);
+  assert.equal(ambiguousDump.inferredDevice, null);
+  assert.equal(ambiguousDump.inferredConfidence, "ambiguous");
+  assert.equal(ambiguousDump.preset.settings.wpm, 24);
+  assert.equal(ambiguousDump.preset.messages["1"], "cq test");
 });
 
 test("parseShowText detects Pro, MIDI+, MIDI, and pre-rewrite legacy MIDI firmware", () => {
@@ -269,24 +283,32 @@ test("parseDeviceQueryParam and resolveUrlParams support direct links for pro, m
     device: "serial",
     hasExplicitDevice: true,
     view: null,
+    release: null,
+    action: null,
     releaseBaseUrl: null,
   });
-  assert.deepEqual(resolveUrlParams("?device=midi-plus&view=simulator&releaseBaseUrl=http://127.0.0.1:8000/releases/"), {
+  assert.deepEqual(resolveUrlParams("?device=midi-plus&view=simulator&release=2026-12-17.0&action=flash&releaseBaseUrl=http://127.0.0.1:8000/releases/"), {
     device: "midi-plus",
     hasExplicitDevice: true,
     view: "simulator",
+    release: "2026-12-17.0",
+    action: "flash",
     releaseBaseUrl: "http://127.0.0.1:8000/releases",
   });
   assert.deepEqual(resolveUrlParams("?model=midi&releaseBaseUrl=javascript:alert(1)"), {
     device: "midi",
     hasExplicitDevice: true,
     view: null,
+    release: null,
+    action: null,
     releaseBaseUrl: null,
   });
   assert.deepEqual(resolveUrlParams(""), {
     device: "pro",
     hasExplicitDevice: false,
     view: null,
+    release: null,
+    action: null,
     releaseBaseUrl: null,
   });
 });

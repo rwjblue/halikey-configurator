@@ -6,19 +6,25 @@ This site deploys continuously from `main` without versioned releases. Notable u
 
 ### Added
 
+- Model-agnostic **HaliKey Launchpad** landing page (`/`): connects and auto-detects any plugged-in HaliKey over USB (including 1-click **Reconnect** for previously authorized ports), offers a conditional **Jump back into a saved preset** shelf for returning operators, displays 4 visual hardware cards (`Pro`, `MIDI+`, `MIDI`, `Serial`), and supports global drag-and-drop for `.json` presets and `.dump.txt` files plus `?release=` and `?action=flash` deep links.
+- Sticky bottom **Save / Apply Diff bar** that stays reachable as you scroll through settings, a **Partial-preset checkboxes** toggle (hidden by default so normal editing stays clutter-free), a compact `← All Models` workspace context bar, and a dismissible `Unofficial Prototype` banner.
 - Built-in **HaliKey Firmware Updater** ([src/flasher.js](src/flasher.js)) right inside the configurator: enters BOOTSEL mode via `/bootsel` (2026-12-21.0+) or 1200-bps touch (older/Original MIDI firmware), verifies `INFO_UF2.TXT` on `RPI-RP2` / `RP2350`, validates UF2 magic and chip family IDs, and fetches/flashes `firmware-current.uf2` directly from `Halibut-Electronics/HaliKey-Releases`.
 - Animated **Live Dual-Lever Paddle & PTT Contact Visualizer** in the Simulator (responds in real time to physical USB MIDI HaliKeys via WebMIDI, keyboard keys, and pointer pads, with WebMIDI hot-plug support).
 
 ### Fixed
 
+- Fixed silent clobber of loaded saved/imported/starter presets when connecting a USB HaliKey (now tracks `draftOrigin` and prompts to Compare & Apply instead of overwriting).
+- Fixed destructive model switching (unsaved drafts are now preserved per device in memory when switching between Pro, MIDI+, and MIDI).
+- Fixed ambiguous `/dump` paste/imports (containing only shared commands like `/wpm` or `/msg`) mistakenly jumping to HaliKey Pro; auto-switching now requires an explicit model-identifying command (`inferredConfidence: "explicit"`).
+- Defined missing `--info-bg` and `--panel-bg` CSS theme tokens for both light and dark modes, and forwarded the `Show all serial ports` option to standalone BOOTSEL entry.
 - Updated all Halibut Electronics firmware, flasher, release-tree, and User Guide URLs from `HaliKey-Firmware` to `HaliKey-Releases` (`2026-12-21.0`), fixing the broken Flasher link.
 - Fixed USB connection label showing `HaliKey Pro USB (0x2E8A:0x10CD)` when connected to a physical **HaliKey MIDI** (which shares PID `0x10CD`): the transport label now updates accurately from `/show` detection.
 - Replaced "Legacy MIDI" terminology with Smitty's "Original HaliKey MIDI Firmware" phrasing, cleaned up the detection banner layout with an inline **Update Firmware…** button, and hid `/sendmsg 1–4` in the Simulator when Original MIDI firmware is active.
 
 ### Changed
 
-- Redesigned the Configurator top experience to be connection-first: **Connect over USB…** (with automatic model & firmware detection) leads cleanly, while the offline model switcher & firmware selector tuck into a compact secondary strip that auto-hides once real USB hardware is connected.
-- Reframed "Virtual HaliKey" as **Try Demo Mode** (`Demo Mode · <Model>`, clear in-browser simulation banner, **Exit Demo** button, and **Simulated HaliKey** labels) so first-time hardware owners immediately know it's an optional sandbox.
+- Unified no-hardware exploration under the **Interactive Simulator** (removing `Try Demo Mode` from beside `Connect over USB…`) and relabeled Simulator-backed configurator sessions as **Practice Mode (Simulated HaliKey)** with clear **Exit Practice** and **Connect Real USB HaliKey…** controls.
+- Namespaced browser-saved presets per model with delete confirmation and kept **Connect a USB HaliKey…** reachable even while viewing the HaliKey Serial reference page.
 - Renamed repository and GitHub Pages URL from `halikey-pro-configurator` to `halikey-configurator` (`https://rwjblue.github.io/halikey-configurator/`) to reflect full HaliKey family support (Pro, MIDI+, MIDI, and Serial).
 
 ## 2026-12-21

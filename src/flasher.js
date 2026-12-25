@@ -125,17 +125,20 @@ function waitForSerialReconnect(timeoutMs, sinceMs) {
 /**
  * Trigger 1200-bps bootloader touch on a newly picked serial port (when not already connected).
  */
-export async function pickAndEnterBootselStandalone({ onLog = null } = {}) {
+export async function pickAndEnterBootselStandalone({ onLog = null, showAllPorts = false } = {}) {
   if (typeof navigator === "undefined" || !navigator.serial) {
     throw new Error("WebSerial is required to reboot into bootloader mode (use Chrome or Edge).");
   }
   onLog?.("Select your HaliKey serial port in the browser dialog…");
-  const port = await navigator.serial.requestPort({
-    filters: [
-      { usbVendorId: USB_VID, usbProductId: USB_PID_PRO },
-      { usbVendorId: USB_VID, usbProductId: USB_PID_MIDI },
-    ],
-  });
+  const options = showAllPorts
+    ? {}
+    : {
+        filters: [
+          { usbVendorId: USB_VID, usbProductId: USB_PID_PRO },
+          { usbVendorId: USB_VID, usbProductId: USB_PID_MIDI },
+        ],
+      };
+  const port = await navigator.serial.requestPort(options);
   try {
     onLog?.("Opening port at 1200 bps…");
     await port.open({ baudRate: 1200 });

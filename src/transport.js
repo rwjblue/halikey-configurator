@@ -33,6 +33,24 @@ export function isWebSerialSupported() {
   return typeof navigator !== "undefined" && Boolean(navigator.serial);
 }
 
+/**
+ * Return previously browser-authorized HaliKey serial ports (for 1-click Reconnect).
+ */
+export async function getAuthorizedHaliKeyPorts() {
+  if (!isWebSerialSupported() || typeof navigator.serial.getPorts !== "function") {
+    return [];
+  }
+  try {
+    const ports = await navigator.serial.getPorts();
+    return ports.filter((p) => {
+      const info = p.getInfo?.() || {};
+      return info.usbVendorId === USB_VID && (info.usbProductId === USB_PID_PRO || info.usbProductId === USB_PID_MIDI);
+    });
+  } catch {
+    return [];
+  }
+}
+
 const ERROR_PATTERNS = [
   /^\s*error\b/im,
   /\bunknown command\b/i,
@@ -213,7 +231,7 @@ export class WebSerialTransport extends BaseTransport {
     };
   }
 
-  async connect({ showAllPorts = false } = {}) {
+  async connect({ showAllPorts = false, port: existingPort = null } = {}) {
     if (!isWebSerialSupported()) {
       throw new Error("WebSerial is not available in this browser. Use Chrome or Edge on desktop.");
     }
@@ -225,7 +243,7 @@ export class WebSerialTransport extends BaseTransport {
             { usbVendorId: USB_VID, usbProductId: USB_PID_MIDI },
           ],
         };
-    const port = await navigator.serial.requestPort(options);
+    const port = existingPort || await navigator.serial.requestPort(options);
     await port.open({ baudRate: 115200 });
     this.port = port;
     this.connected = true;

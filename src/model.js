@@ -235,8 +235,8 @@ export function parseDeviceQueryParam(raw) {
 }
 
 /**
- * Read initial device, optional view, and optional `?releaseBaseUrl=` override
- * from a URL search string (e.g. `?device=serial&view=simulator`).
+ * Read initial device, optional view, optional `?release=`, optional `?action=`,
+ * and optional `?releaseBaseUrl=` override from a URL search string.
  */
 export function resolveUrlParams(search = "") {
   const params = new URLSearchParams(String(search || ""));
@@ -246,6 +246,10 @@ export function resolveUrlParams(search = "") {
   const view = rawView === "simulator" || rawView === "sim"
     ? "simulator"
     : (rawView === "configurator" || rawView === "config" ? "configurator" : null);
+
+  const rawRelease = (params.get("release") || "").trim() || null;
+  const rawAction = (params.get("action") || "").trim().toLowerCase();
+  const action = rawAction === "flash" || rawAction === "update" ? "flash" : null;
 
   let releaseBaseUrl = null;
   const rawRel = (params.get("releaseBaseUrl") || "").trim();
@@ -264,6 +268,8 @@ export function resolveUrlParams(search = "") {
     device: parsedDevice || "pro",
     hasExplicitDevice: parsedDevice !== null,
     view,
+    release: rawRelease,
+    action,
     releaseBaseUrl,
   };
 }

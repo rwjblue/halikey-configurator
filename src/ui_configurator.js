@@ -34,7 +34,12 @@ import { getBuiltinPresetsForDevice } from "./presets_builtin.js";
 import { COMMON_PROSIGNS, encodeMorseDisplay, estimateMessageDurationMs } from "./sim/morse.js";
 import { createHardwarePanel } from "./panel_svg.js";
 import { renderTrrsDiagrams } from "./trrs_diagram.js";
-import { VirtualTransport, WebSerialTransport, isWebSerialSupported } from "./transport.js";
+import {
+  VirtualTransport,
+  WebSerialTransport,
+  getAuthorizedHaliKeyPorts,
+  isWebSerialSupported,
+} from "./transport.js";
 import {
   DEFAULT_UF2_URL,
   fetchUf2Binary,
@@ -81,15 +86,29 @@ export function initConfigurator({
   releaseRegistry,
   getActiveDevice,
   getActiveRelease,
+  getCurrentView,
   onDeviceChange,
   onSwitchView,
   onConnectionChange,
 }) {
   const initialDevice = getActiveDevice?.() || "pro";
   const initialDraftDevice = initialDevice === "serial" ? "pro" : initialDevice;
-  let draft = clonePreset(getBuiltinPresetsForDevice(initialDraftDevice)[0]);
-  delete draft.id;
+
+  // Per-device draft cache so switching Pro <-> MIDI never destroys unsaved edits
+  const draftsByDevice = {};
+  function makeInitialDraftFor(devId) {
+    const first = clonePreset(getBuiltinPresetsForDevice(devId)[0]);
+    delete first.id;
+    return { draft: first, dirty: false, origin: "factory", partialMode: false };
+  }
+  draftsByDevice[initialDraftDevice] = makeInitialDraftFor(initialDraftDevice);
+
+  let draft = draftsByDevice[initialDraftDevice].draft;
   let draftDirty = false;
+  let draftOrigin = "factory"; // "factory" | "starter" | "saved" | "imported" | "edited" | "device"
+  let partialMode = false;
+  let authorizedPort = null;
+
   let transport = null;
   let deviceConfig = null;
   let deviceShowInfo = null;
@@ -102,6 +121,30 @@ export function initConfigurator({
   let mountedPanelDevice = null;
   let panel = null;
   let serialPanelMounted = false;
+
+  function saveCurrentDraftSlot() {
+    const dev = draft?.device;
+    if (dev && dev !== "serial") {
+      draftsByDevice[dev] = { draft, dirty: draftDirty, origin: draftOrigin, partialMode };
+    }
+  }
+
+  function setPartialMode(enabled) {
+    partialMode = Boolean(enabled);
+    const chk = $("chk-partial-preset-mode");
+    if (chk) chk.checked = partialMode;
+    const sec = $("configurable-device-sections");
+    if (sec) sec.classList.toggle("hide-partial-checks", !partialMode);
+  }
+
+  function inferPartialMode(preset, deviceId) {
+    const totalPossible =
+      getDeviceSettingDefs(deviceId, activeReleaseSchema()).length +
+      getDeviceMappingInputs(deviceId, activeReleaseSchema()).all.length +
+      MESSAGE_SLOTS.length;
+    const count = countIncludedItems(preset);
+    return count < totalPossible;
+  }
 
   function activeDeviceId() {
     return getActiveDevice?.() || "pro";
@@ -159,12 +202,29 @@ export function initConfigurator({
     });
   }
 
-  // WebSerial feature notice
+  // WebSerial feature notice & authorized port 1-click reconnect check
   if (!isWebSerialSupported()) {
     $("btn-connect-usb").disabled = true;
-    $("webserial-support-note").textContent = "USB connection requires Chrome or Edge on desktop. Offline presets and Demo Mode work in any browser.";
+    $("btn-launch-connect-usb").disabled = true;
+    $("btn-workspace-serial-connect").disabled = true;
+    $("launch-browser-note").hidden = false;
+    $("launch-usb-opts").hidden = true;
+    $("webserial-support-note").textContent = "(requires Chrome/Edge on desktop)";
   } else {
-    $("webserial-support-note").textContent = "WebSerial ready (Chrome/Edge).";
+    $("webserial-support-note").textContent = "(Chrome/Edge ready)";
+  }
+
+  async function refreshAuthorizedPort() {
+    const ports = await getAuthorizedHaliKeyPorts();
+    authorizedPort = ports[0] || null;
+    const showReconnect = Boolean(authorizedPort && !transport?.connected);
+    $("btn-launch-reconnect").hidden = !showReconnect;
+    $("btn-reconnect-usb").hidden = !showReconnect;
+  }
+  refreshAuthorizedPort();
+  if (isWebSerialSupported()) {
+    navigator.serial.addEventListener?.("connect", refreshAuthorizedPort);
+    navigator.serial.addEventListener?.("disconnect", refreshAuthorizedPort);
   }
 
   function refreshBuiltinSelect(deviceId) {
@@ -181,6 +241,8 @@ export function initConfigurator({
   function setConnStatus(msg, err = "") {
     $("conn-status").textContent = msg;
     $("conn-error").textContent = err;
+    if ($("launch-conn-status")) $("launch-conn-status").textContent = msg;
+    if ($("launch-conn-error")) $("launch-conn-error").textContent = err;
   }
 
   function setPresetStatus(msg, err = "") {
@@ -198,34 +260,73 @@ export function initConfigurator({
     log.scrollTop = log.scrollHeight;
   }
 
+  function makeStorageKey(device, name) {
+    return `${STORAGE_PREFIX}${device}:${name}`;
+  }
+
   function listSavedPresets() {
-    const byKey = new Map();
+    const items = [];
+    const seen = new Set();
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (!k) continue;
-      if (k.startsWith(STORAGE_PREFIX)) {
-        const name = k.slice(STORAGE_PREFIX.length);
-        let device = "pro";
+      if (k.startsWith(STORAGE_PREFIX) || k.startsWith(LEGACY_STORAGE_PREFIX)) {
         try {
           const parsed = JSON.parse(localStorage.getItem(k) || "{}");
-          if (parsed.device) device = parsed.device;
-        } catch {}
-        byKey.set(name, { storageKey: k, name, device });
-      } else if (k.startsWith(LEGACY_STORAGE_PREFIX)) {
-        const name = k.slice(LEGACY_STORAGE_PREFIX.length);
-        if (!byKey.has(name)) {
-          byKey.set(name, { storageKey: k, name, device: "pro" });
+          const device = parsed.device || "pro";
+          const fallbackName = k.startsWith(STORAGE_PREFIX)
+            ? k.slice(STORAGE_PREFIX.length)
+            : k.slice(LEGACY_STORAGE_PREFIX.length);
+          const name = (typeof parsed.name === "string" && parsed.name.trim()) ? parsed.name.trim() : fallbackName;
+          const dedupe = `${device}:${name}`;
+          if (seen.has(dedupe)) continue;
+          seen.add(dedupe);
+          items.push({
+            storageKey: k,
+            id: k,
+            name,
+            device,
+            itemCount: countIncludedItems(parsed),
+          });
+        } catch {
+          // Ignore corrupted entries
         }
       }
     }
-    return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return items.sort((a, b) => a.name.localeCompare(b.name) || a.device.localeCompare(b.device));
   }
 
-  function refreshSavedSelect(selectName = null) {
+  function renderLaunchpadSavedShelf(entries) {
+    const shelf = $("launchpad-saved-shelf");
+    const list = $("launchpad-saved-list");
+    if (!shelf || !list) return;
+    list.textContent = "";
+    if (!entries || entries.length === 0) {
+      shelf.hidden = true;
+      return;
+    }
+    shelf.hidden = false;
+    for (const item of entries) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "saved-jump-chip";
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = item.name;
+      const badge = document.createElement("span");
+      badge.className = "chip-model";
+      badge.textContent = `${getDeviceProfile(item.device).shortName} · ${item.itemCount}`;
+      btn.append(nameSpan, badge);
+      btn.addEventListener("click", () => openSavedPresetByKey(item.storageKey, { enterWorkspace: true }));
+      list.append(btn);
+    }
+  }
+
+  function refreshSavedSelect(selectStorageKey = null) {
     const sel = $("select-saved");
-    const prev = selectName ?? sel.value;
+    const prev = selectStorageKey ?? sel.value;
     sel.textContent = "";
     const entries = listSavedPresets();
+    renderLaunchpadSavedShelf(entries);
     if (entries.length === 0) {
       const opt = document.createElement("option");
       opt.value = "";
@@ -237,14 +338,48 @@ export function initConfigurator({
     }
     for (const item of entries) {
       const opt = document.createElement("option");
-      opt.value = item.name;
+      opt.value = item.storageKey;
       const devLabel = getDeviceProfile(item.device).shortName;
-      opt.textContent = `${item.name} [${devLabel}]`;
+      opt.textContent = `${item.name} [${devLabel} · ${item.itemCount}]`;
       sel.append(opt);
     }
-    if (entries.some((e) => e.name === prev)) sel.value = prev;
+    if (entries.some((e) => e.storageKey === prev)) sel.value = prev;
     $("btn-open-saved").disabled = false;
     $("btn-delete-saved").disabled = false;
+  }
+
+  function openSavedPresetByKey(storageKey, { enterWorkspace = false } = {}) {
+    if (!storageKey) return;
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return;
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      setPresetStatus("", "Saved preset JSON is corrupted.");
+      return;
+    }
+    const targetDevice = parsed.device || "pro";
+    const check = validatePreset(parsed, createFactoryConfig(targetDevice));
+    if (!check.ok) { setPresetStatus("", check.errors.join(" ")); return; }
+
+    saveCurrentDraftSlot();
+    if (check.preset.device !== activeDeviceId() && transport?.kind !== "webserial") {
+      onDeviceChange?.({ deviceModel: check.preset.device, enterWorkspace });
+      refreshBuiltinSelect(check.preset.device);
+    } else if (enterWorkspace) {
+      onDeviceChange?.({ enterWorkspace: true });
+    }
+    const effectiveDev = activeDeviceId() === "serial" ? check.preset.device : activeDeviceId();
+    draft = check.preset.device === effectiveDev
+      ? check.preset
+      : filterPresetForDevice(check.preset, effectiveDev, activeReleaseSchema());
+    draftDirty = false;
+    draftOrigin = "saved";
+    setPartialMode(inferPartialMode(draft, effectiveDev));
+    saveCurrentDraftSlot();
+    setPresetStatus(`Opened saved preset "${draft.name}".`);
+    render();
   }
 
   function getBaseConfig() {
@@ -264,6 +399,8 @@ export function initConfigurator({
 
   function markDraftModified(msg = "") {
     draftDirty = true;
+    draftOrigin = "edited";
+    saveCurrentDraftSlot();
     if (msg) setPresetStatus(msg);
     render();
   }
@@ -502,7 +639,7 @@ export function initConfigurator({
       left.append(lbl, meta);
 
       const incLabel = document.createElement("label");
-      incLabel.className = "inline-check small";
+      incLabel.className = "inline-check small partial-include-toggle";
       incLabel.title = "Include this mapping in the preset";
       const inc = document.createElement("input");
       inc.type = "checkbox";
@@ -567,7 +704,7 @@ export function initConfigurator({
       titleWrap.append(title, meta);
 
       const incLabel = document.createElement("label");
-      incLabel.className = "inline-check small";
+      incLabel.className = "inline-check small partial-include-toggle";
       const inc = document.createElement("input");
       inc.type = "checkbox";
       inc.checked = included;
@@ -744,7 +881,7 @@ export function initConfigurator({
       title.innerHTML = `<strong>Message ${slot}</strong> <span class="small muted mono">(/msg ${slot} · ${durSec})</span>`;
 
       const incLabel = document.createElement("label");
-      incLabel.className = "inline-check small";
+      incLabel.className = "inline-check small partial-include-toggle";
       const inc = document.createElement("input");
       inc.type = "checkbox";
       inc.checked = included;
@@ -767,6 +904,8 @@ export function initConfigurator({
       inp.addEventListener("input", () => {
         draft.messages[slot] = inp.value;
         draftDirty = true;
+        draftOrigin = "edited";
+        saveCurrentDraftSlot();
         morseBox.textContent = inp.value.trim() ? encodeMorseDisplay(inp.value) : "(empty)";
         renderHeaderAndPresets();
         renderDiffBar();
@@ -854,9 +993,11 @@ export function initConfigurator({
   function renderDiffBar() {
     const isLegacy = Boolean(transport?.connected && deviceShowInfo?.legacyFirmware);
     const connected = Boolean(transport?.connected && deviceConfig && !isLegacy);
+    const stickyBar = $("sticky-save-bar");
     $("diff-bar").hidden = !connected;
     if (!connected) {
       $("diff-review-panel").hidden = true;
+      if (stickyBar) stickyBar.hidden = true;
       return;
     }
 
@@ -866,13 +1007,23 @@ export function initConfigurator({
       deviceConfig,
       activeReleaseSchema(),
     );
+    const inConfigurator = (getCurrentView?.() || "configurator") === "configurator";
     if (changes.length === 0) {
       $("diff-summary").textContent = `Draft matches connected ${profile.name} (no pending changes).`;
       $("btn-toggle-review").disabled = true;
       $("diff-review-panel").hidden = true;
+      if (stickyBar) stickyBar.hidden = true;
     } else {
-      $("diff-summary").textContent = `${changes.length} pending ${changes.length === 1 ? "change" : "changes"} (${commands.length} serial ${commands.length === 1 ? "command" : "commands"})`;
+      const label = `${changes.length} pending ${changes.length === 1 ? "change" : "changes"} (${commands.length} serial ${commands.length === 1 ? "command" : "commands"})`;
+      $("diff-summary").textContent = label;
       $("btn-toggle-review").disabled = false;
+      if (stickyBar) {
+        stickyBar.hidden = !inConfigurator;
+        $("sticky-save-summary").textContent = `${changes.length} unsaved ${changes.length === 1 ? "change" : "changes"} for ${profile.name}`;
+        $("btn-sticky-review").textContent = transport?.kind === "virtual"
+          ? `Review & Apply (Practice)`
+          : `Review & Save to ${profile.shortName}`;
+      }
       const list = $("diff-list");
       list.textContent = "";
       for (const ch of changes) {
@@ -897,7 +1048,7 @@ export function initConfigurator({
     $("conn-connected-actions").hidden = !connected;
     $("usb-extra-row").hidden = connected;
     $("demo-mode-banner").hidden = !isDemo;
-    $("btn-device-disconnect").textContent = isDemo ? "Exit Demo" : "Disconnect";
+    $("btn-device-disconnect").textContent = isDemo ? "Exit Practice" : "Disconnect";
     $("btn-device-save").disabled = !connected || busy || isLegacy;
     $("btn-console-send").disabled = !connected || busy;
     $("btn-set-device-id").disabled = !connected || busy || isLegacy;
@@ -912,10 +1063,10 @@ export function initConfigurator({
       infoStrip.hidden = false;
       const profile = activeProfile();
       const parts = [
-        isDemo ? `Demo Simulator: ${profile.name}` : `Connected: ${transport.label}`,
+        isDemo ? `Practice Simulator: ${profile.name}` : `Connected: ${transport.label}`,
         `Model: ${profile.name}`,
         deviceShowInfo?.firmware ? `Firmware: ${deviceShowInfo.firmware}` : null,
-        rel ? `Schema: ${rel.resolvedVersion} (${rel.source})` : null,
+        rel && rel.source !== "bundled" ? `Schema: ${rel.resolvedVersion} (${rel.source})` : null,
         deviceShowInfo?.deviceId ? `Device ID: ${deviceShowInfo.deviceId}` : null,
         deviceShowInfo?.disabledInputs?.length ? `Disabled at boot: ${deviceShowInfo.disabledInputs.join(", ")}` : null,
       ].filter(Boolean);
@@ -1058,13 +1209,16 @@ export function initConfigurator({
   }
 
   // --- Connection Lifecycle ---
-  async function connectTransport(nextTransport) {
+  async function connectTransport(nextTransport, { port = null, fromLaunchpad = false } = {}) {
     if (busy) return;
+    if (transport?.connected) {
+      try { await transport.disconnect(); } catch {}
+    }
     busy = true;
     setConnStatus("Connecting and reading device settings…");
     renderConnectionControls();
     try {
-      await nextTransport.connect({ showAllPorts: $("chk-show-all-ports").checked });
+      await nextTransport.connect({ showAllPorts: $("chk-show-all-ports").checked, port });
       transport = nextTransport;
       transport.onLog(({ dir, text }) => appendConsoleLog(dir, text));
       transport.onDisconnect((reason) => {
@@ -1076,6 +1230,7 @@ export function initConfigurator({
         parseWarnings = [];
         onDeviceChange?.({ locked: false });
         setConnStatus(reason || "Disconnected.");
+        refreshAuthorizedPort();
         render();
       });
 
@@ -1086,36 +1241,57 @@ export function initConfigurator({
       rawDumpText = state.rawDump;
       parseWarnings = state.warnings;
 
-      // Sync global device model & release schema from connected hardware
+      // Sync global device model & release schema from connected hardware and enter workspace
       onDeviceChange?.({
         deviceModel: state.deviceModel,
         releaseEntry: state.releaseEntry,
         locked: transport.kind === "webserial",
+        enterWorkspace: true,
       });
       refreshBuiltinSelect(state.deviceModel);
+
+      // Restore cached draft for the detected model if one exists (and wasn't just launched fresh from /)
+      const cached = draftsByDevice[state.deviceModel];
+      if (!fromLaunchpad && cached && draft.device !== state.deviceModel) {
+        draft = cached.draft;
+        draftDirty = cached.dirty;
+        draftOrigin = cached.origin;
+        setPartialMode(cached.partialMode);
+      }
 
       const profile = getDeviceProfile(state.deviceModel);
       const warnSuffix = state.warnings.length ? ` (${state.warnings.length} unrecognized /dump lines — see notice above)` : "";
       if (state.showInfo.legacyFirmware) {
         setConnStatus(transport.kind === "virtual"
-          ? `Demo Mode: ${profile.name} (Original MIDI firmware).`
+          ? `Practice Mode: ${profile.name} (Original MIDI firmware).`
           : `Connected to ${transport.label} (Original MIDI firmware).`);
         draft = createFullPresetFromConfig(deviceConfig, `Original ${profile.shortName} Firmware`, "Read from original HaliKey MIDI firmware.");
         draftDirty = false;
+        draftOrigin = "device";
+        setPartialMode(false);
+        saveCurrentDraftSlot();
       } else {
         setConnStatus(transport.kind === "virtual"
-          ? `Demo Mode active (${profile.name}) · simulated ${state.recognizedCount} command entries.`
+          ? `Practice Mode active (${profile.name}) · simulated ${state.recognizedCount} command entries.`
           : `Connected to ${transport.label} (${profile.name}) · read ${state.recognizedCount} command entries.${warnSuffix}`);
 
-        if (draft.device !== state.deviceModel) {
-          draft = filterPresetForDevice(draft, state.deviceModel, state.releaseEntry?.schema || null);
-        }
-        const diff = computeDiff(draft, deviceConfig, state.releaseEntry?.schema || null);
-        if (draftDirty && diff.changes.length > 0) {
+        const hasUserPreset = !fromLaunchpad && (
+          draftDirty ||
+          draftOrigin === "saved" ||
+          draftOrigin === "imported" ||
+          draftOrigin === "starter"
+        );
+        const candidateDraft = draft.device === state.deviceModel
+          ? draft
+          : filterPresetForDevice(draft, state.deviceModel, state.releaseEntry?.schema || null);
+        const diff = computeDiff(candidateDraft, deviceConfig, state.releaseEntry?.schema || null);
+
+        if (hasUserPreset && diff.changes.length > 0) {
+          draft = candidateDraft;
           $("connect-choice-body").textContent =
             `Read ${transport.label} (${profile.name}${deviceShowInfo?.firmware ? `, firmware ${deviceShowInfo.firmware}` : ""}). ` +
-            `Your current draft differs in ${diff.changes.length} ${diff.changes.length === 1 ? "setting" : "settings"}. ` +
-            `Start from the device's current settings, or keep your draft to compare and push changes?`;
+            `Your current preset ("${draft.name || "Untitled"}") differs in ${diff.changes.length} ${diff.changes.length === 1 ? "setting" : "settings"}. ` +
+            `Start from the device's current settings, or keep your preset to compare and push changes?`;
           $("dialog-connect-choice").showModal();
         } else {
           draft = createFullPresetFromConfig(
@@ -1124,8 +1300,12 @@ export function initConfigurator({
             `Read from connected ${profile.name}.`,
           );
           draftDirty = false;
+          draftOrigin = "device";
+          setPartialMode(false);
+          saveCurrentDraftSlot();
         }
       }
+      refreshAuthorizedPort();
       render();
     } catch (err) {
       if (transport) {
@@ -1142,7 +1322,22 @@ export function initConfigurator({
 
   // --- Event Listeners ---
   $("btn-connect-usb").addEventListener("click", () => connectTransport(new WebSerialTransport()));
-  $("btn-connect-virtual").addEventListener("click", () => connectTransport(new VirtualTransport(virtualDevice)));
+  $("btn-reconnect-usb").addEventListener("click", () => {
+    if (authorizedPort) connectTransport(new WebSerialTransport(), { port: authorizedPort });
+    else connectTransport(new WebSerialTransport());
+  });
+  $("btn-practice-connect-real").addEventListener("click", () => connectTransport(new WebSerialTransport()));
+
+  $("btn-sticky-revert").addEventListener("click", () => $("btn-revert-device").click());
+  $("btn-sticky-review").addEventListener("click", () => {
+    $("diff-review-panel").hidden = false;
+    $("diff-bar").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
+  $("chk-partial-preset-mode").addEventListener("change", (e) => {
+    setPartialMode(e.target.checked);
+    saveCurrentDraftSlot();
+  });
 
   $("btn-choice-start").addEventListener("click", () => {
     $("dialog-connect-choice").close();
@@ -1366,10 +1561,13 @@ export function initConfigurator({
       setPresetStatus("", "Include at least one setting, mapping, or message before saving.");
       return;
     }
-    localStorage.setItem(STORAGE_PREFIX + check.preset.name, JSON.stringify(check.preset, null, 2));
+    const key = makeStorageKey(check.preset.device, check.preset.name);
+    localStorage.setItem(key, JSON.stringify(check.preset, null, 2));
     draft = check.preset;
     draftDirty = false;
-    refreshSavedSelect(draft.name);
+    draftOrigin = "saved";
+    saveCurrentDraftSlot();
+    refreshSavedSelect(key);
     setPresetStatus(`Saved "${draft.name}" (${activeProfile().shortName}) in this browser.`);
     render();
   });
@@ -1393,6 +1591,94 @@ export function initConfigurator({
     }
   });
 
+  async function importJsonText(rawText) {
+    const parsed = JSON.parse(rawText);
+    const targetDevice = parsed.device || (activeDeviceId() === "serial" ? "pro" : activeDeviceId());
+    const check = validatePreset(parsed, createFactoryConfig(targetDevice), activeReleaseSchema());
+    if (!check.ok) {
+      setPresetStatus("", check.errors.join(" "));
+      return false;
+    }
+    saveCurrentDraftSlot();
+    if (check.preset.device !== activeDeviceId() && transport?.kind !== "webserial") {
+      onDeviceChange?.({ deviceModel: check.preset.device, enterWorkspace: true });
+      refreshBuiltinSelect(check.preset.device);
+    } else {
+      onDeviceChange?.({ enterWorkspace: true });
+    }
+    const effDev = activeDeviceId() === "serial" ? check.preset.device : activeDeviceId();
+    draft = check.preset.device === effDev
+      ? check.preset
+      : filterPresetForDevice(check.preset, effDev, activeReleaseSchema());
+    draftDirty = false;
+    draftOrigin = "imported";
+    setPartialMode(inferPartialMode(draft, effDev));
+    saveCurrentDraftSlot();
+    setPresetStatus(`Imported JSON preset "${draft.name}" (${countIncludedItems(draft)} items).`);
+    render();
+    return true;
+  }
+
+  function applyDumpImport(rawText, explicitModel = "auto") {
+    const forced = explicitModel && explicitModel !== "auto" ? explicitModel : null;
+    const res = parseDumpText(rawText, { name: "Imported /dump", deviceId: forced });
+    if (res.recognizedCount === 0) {
+      return { ok: false, error: "No recognized HaliKey /commands found." };
+    }
+    saveCurrentDraftSlot();
+    let targetDevice = forced;
+    if (!targetDevice) {
+      if (res.inferredConfidence === "explicit" && res.inferredDevice) {
+        targetDevice = res.inferredDevice;
+      } else {
+        targetDevice = activeDeviceId() === "serial" ? "pro" : activeDeviceId();
+      }
+    }
+    if (targetDevice !== activeDeviceId() && transport?.kind !== "webserial") {
+      onDeviceChange?.({ deviceModel: targetDevice, enterWorkspace: true });
+      refreshBuiltinSelect(targetDevice);
+    } else {
+      onDeviceChange?.({ enterWorkspace: true });
+    }
+    const effDev = activeDeviceId() === "serial" ? targetDevice : activeDeviceId();
+    draft = filterPresetForDevice(res.preset, effDev, activeReleaseSchema());
+    draftDirty = false;
+    draftOrigin = "imported";
+    setPartialMode(inferPartialMode(draft, effDev));
+    saveCurrentDraftSlot();
+    const warnMsg = res.warnings.length ? ` (${res.warnings.length} line warnings ignored)` : "";
+    const ambigNote = (!forced && res.inferredConfidence === "ambiguous")
+      ? ` — applied to ${getDeviceProfile(effDev).name}`
+      : "";
+    setPresetStatus(`Imported ${res.recognizedCount} commands from /dump${ambigNote}${warnMsg}.`);
+    render();
+    return { ok: true };
+  }
+
+  async function importDroppedFile(file) {
+    if (!file) return;
+    if (file.size > PRESET_MAX_BYTES) {
+      setPresetStatus("", "File exceeds 64 KiB limit.");
+      return;
+    }
+    const text = await file.text();
+    const trimmed = text.trim();
+    if (file.name.toLowerCase().endsWith(".json") || trimmed.startsWith("{")) {
+      try {
+        await importJsonText(text);
+        return;
+      } catch (err) {
+        setPresetStatus("", `Invalid JSON: ${err.message}`);
+        return;
+      }
+    }
+    const res = applyDumpImport(text, "auto");
+    if (!res.ok) {
+      setConnStatus("", res.error);
+      setPresetStatus("", res.error);
+    }
+  }
+
   $("btn-preset-import-json").addEventListener("click", () => $("file-preset-json").click());
   $("file-preset-json").addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
@@ -1403,23 +1689,7 @@ export function initConfigurator({
       return;
     }
     try {
-      const parsed = JSON.parse(await file.text());
-      const targetDevice = parsed.device || activeDeviceId();
-      const check = validatePreset(parsed, createFactoryConfig(targetDevice), activeReleaseSchema());
-      if (!check.ok) {
-        setPresetStatus("", check.errors.join(" "));
-        return;
-      }
-      if (check.preset.device !== activeDeviceId() && transport?.kind !== "webserial") {
-        onDeviceChange?.({ deviceModel: check.preset.device });
-        refreshBuiltinSelect(check.preset.device);
-      }
-      draft = check.preset.device === activeDeviceId()
-        ? check.preset
-        : filterPresetForDevice(check.preset, activeDeviceId(), activeReleaseSchema());
-      draftDirty = true;
-      setPresetStatus(`Imported JSON preset "${draft.name}" (${countIncludedItems(draft)} items).`);
-      render();
+      await importJsonText(await file.text());
     } catch (err) {
       setPresetStatus("", `Invalid JSON: ${err.message}`);
     }
@@ -1456,29 +1726,24 @@ export function initConfigurator({
     $("dialog-export-dump").close();
   });
 
-  $("btn-preset-import-dump").addEventListener("click", () => {
+  function openImportDumpModal() {
     $("import-dump-error").textContent = "";
     $("textarea-import-dump").value = "";
+    $("select-import-dump-device").value = "auto";
     $("dialog-import-dump").showModal();
-  });
+  }
+
+  $("btn-preset-import-dump").addEventListener("click", openImportDumpModal);
   $("btn-import-dump-cancel").addEventListener("click", () => $("dialog-import-dump").close());
   $("btn-import-dump-apply").addEventListener("click", () => {
     const raw = $("textarea-import-dump").value;
-    const res = parseDumpText(raw, { name: "Imported /dump" });
-    if (res.recognizedCount === 0) {
-      $("import-dump-error").textContent = "No recognized HaliKey /commands found.";
+    const explicit = $("select-import-dump-device").value;
+    const res = applyDumpImport(raw, explicit);
+    if (!res.ok) {
+      $("import-dump-error").textContent = res.error;
       return;
     }
-    if (res.inferredDevice && res.inferredDevice !== activeDeviceId() && transport?.kind !== "webserial") {
-      onDeviceChange?.({ deviceModel: res.inferredDevice });
-      refreshBuiltinSelect(res.inferredDevice);
-    }
-    draft = filterPresetForDevice(res.preset, activeDeviceId(), activeReleaseSchema());
-    draftDirty = true;
     $("dialog-import-dump").close();
-    const warnMsg = res.warnings.length ? ` (${res.warnings.length} line warnings ignored)` : "";
-    setPresetStatus(`Imported ${res.recognizedCount} commands from /dump${warnMsg}.`);
-    render();
   });
 
   // Load built-in / saved / blank presets
@@ -1488,43 +1753,33 @@ export function initConfigurator({
     draft = clonePreset(found);
     delete draft.id;
     draftDirty = false;
+    draftOrigin = found.id.endsWith("factory-defaults") ? "factory" : "starter";
+    setPartialMode(inferPartialMode(draft, activeDeviceId()));
+    saveCurrentDraftSlot();
     setPresetStatus(`Loaded starter preset "${draft.name}".`);
     render();
   });
 
   $("btn-open-saved").addEventListener("click", () => {
-    const name = $("select-saved").value;
-    if (!name) return;
-    const raw = localStorage.getItem(STORAGE_PREFIX + name) || localStorage.getItem(LEGACY_STORAGE_PREFIX + name);
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    const targetDevice = parsed.device || "pro";
-    const check = validatePreset(parsed, createFactoryConfig(targetDevice));
-    if (!check.ok) { setPresetStatus("", check.errors.join(" ")); return; }
-    if (check.preset.device !== activeDeviceId() && transport?.kind !== "webserial") {
-      onDeviceChange?.({ deviceModel: check.preset.device });
-      refreshBuiltinSelect(check.preset.device);
-    }
-    draft = check.preset.device === activeDeviceId()
-      ? check.preset
-      : filterPresetForDevice(check.preset, activeDeviceId(), activeReleaseSchema());
-    draftDirty = false;
-    setPresetStatus(`Opened saved preset "${draft.name}".`);
-    render();
+    openSavedPresetByKey($("select-saved").value);
   });
 
   $("btn-delete-saved").addEventListener("click", () => {
-    const name = $("select-saved").value;
-    if (!name) return;
-    localStorage.removeItem(STORAGE_PREFIX + name);
-    localStorage.removeItem(LEGACY_STORAGE_PREFIX + name);
+    const storageKey = $("select-saved").value;
+    if (!storageKey) return;
+    const label = $("select-saved").selectedOptions?.[0]?.textContent || storageKey;
+    if (!window.confirm(`Delete saved preset "${label}" from this browser?`)) return;
+    localStorage.removeItem(storageKey);
     refreshSavedSelect();
-    setPresetStatus(`Deleted "${name}" from browser storage.`);
+    setPresetStatus(`Deleted "${label}" from browser storage.`);
   });
 
   $("btn-preset-empty").addEventListener("click", () => {
     draft = createEmptyPreset("Partial Preset", "Only selected settings will be changed.", activeDeviceId());
     draftDirty = true;
+    draftOrigin = "edited";
+    setPartialMode(true);
+    saveCurrentDraftSlot();
     setPresetStatus(`Started blank partial preset for ${activeProfile().name} (all items set to Leave alone).`);
     render();
   });
@@ -1683,7 +1938,10 @@ export function initConfigurator({
         const useCmd = !deviceShowInfo?.legacyFirmware && supportsBootselCommand(deviceShowInfo?.firmware);
         await transport.enterBootsel({ useCommand: useCmd, onLog: logFlasher });
       } else {
-        await pickAndEnterBootselStandalone({ onLog: logFlasher });
+        await pickAndEnterBootselStandalone({
+          onLog: logFlasher,
+          showAllPorts: $("chk-show-all-ports").checked,
+        });
       }
       $("flasher-bootsel-badge").textContent = "Sent — check for drive";
       $("flasher-bootsel-badge").className = "badge badge-accent";
@@ -1778,19 +2036,21 @@ export function initConfigurator({
   });
 
   async function setDeviceContext(deviceModel, releaseEntry) {
+    saveCurrentDraftSlot();
     if (deviceModel === "serial") {
       render();
       return;
     }
     refreshBuiltinSelect(deviceModel);
     if (draft.device !== deviceModel) {
-      if (!draftDirty) {
-        const first = getBuiltinPresetsForDevice(deviceModel)[0];
-        draft = clonePreset(first);
-        delete draft.id;
-      } else {
-        draft = filterPresetForDevice(draft, deviceModel, releaseEntry?.schema || null);
+      if (!draftsByDevice[deviceModel]) {
+        draftsByDevice[deviceModel] = makeInitialDraftFor(deviceModel);
       }
+      const slot = draftsByDevice[deviceModel];
+      draft = slot.draft;
+      draftDirty = slot.dirty;
+      draftOrigin = slot.origin;
+      setPartialMode(slot.partialMode);
     }
     if (transport?.kind === "virtual" && transport.connected) {
       try {
@@ -1805,13 +2065,21 @@ export function initConfigurator({
     render();
   }
 
+  setPartialMode(false);
   refreshBuiltinSelect(initialDraftDevice);
   refreshSavedSelect();
   render();
 
   return {
+    connectUsb: (opts = {}) => connectTransport(new WebSerialTransport(), opts),
+    reconnectAuthorizedPort: (opts = {}) => connectTransport(new WebSerialTransport(), { ...opts, port: authorizedPort }),
     connectVirtual: () => connectTransport(new VirtualTransport(virtualDevice)),
+    openImportJson: () => $("file-preset-json").click(),
+    openImportDump: openImportDumpModal,
+    openFlasher: openFirmwareFlasher,
+    importDroppedFile,
     setDeviceContext,
+    refreshStickyBar: renderDiffBar,
     refresh: render,
   };
 }
