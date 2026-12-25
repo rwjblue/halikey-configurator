@@ -179,77 +179,91 @@
             <div class="launch-model-thumb" aria-hidden="true">
               <svg viewBox="0 0 220 112">
                 <defs>
-                  <linearGradient id="thumb-pro-body" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#272d38"/>
-                    <stop offset="100%" stop-color="#141820"/>
+                  <linearGradient id="thumb-pro-top" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#313949"/>
+                    <stop offset="100%" stop-color="#1e2430"/>
                   </linearGradient>
-                  <linearGradient id="thumb-knob" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stop-color="#171b22"/>
-                    <stop offset="35%" stop-color="#3a4354"/>
-                    <stop offset="70%" stop-color="#1c212b"/>
-                    <stop offset="100%" stop-color="#11151c"/>
+                  <linearGradient id="thumb-pro-front" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#202632"/>
+                    <stop offset="100%" stop-color="#11151d"/>
                   </linearGradient>
-                  <radialGradient id="thumb-btn-blue" cx="38%" cy="32%" r="65%">
-                    <stop offset="0%" stop-color="#9be7ff"/>
+                  <radialGradient id="thumb-knob-cap" cx="38%" cy="32%" r="65%">
+                    <stop offset="0%" stop-color="#475569"/>
+                    <stop offset="65%" stop-color="#1e2532"/>
+                    <stop offset="100%" stop-color="#0d1118"/>
+                  </radialGradient>
+                  <radialGradient id="thumb-btn-blue" cx="42%" cy="30%" r="68%">
+                    <stop offset="0%" stop-color="#bae6fd"/>
                     <stop offset="55%" stop-color="#49b6ff"/>
-                    <stop offset="100%" stop-color="#1f88d8"/>
+                    <stop offset="100%" stop-color="#1d7ed6"/>
                   </radialGradient>
                 </defs>
-                <!-- Soft studio drop shadow -->
-                <ellipse cx="110" cy="96" rx="76" ry="9" fill="#000" fill-opacity="0.48"/>
-                <!-- Rear (top) USB-C plug & audio jacks peeking out -->
-                <rect x="64" y="5" width="18" height="9" rx="2" fill="#475569" stroke="#64748b" stroke-width="0.9"/>
-                <rect x="130" y="9" width="11" height="4" rx="1" fill="#334155"/>
-                <rect x="150" y="9" width="11" height="4" rx="1" fill="#334155"/>
-                <!-- 3 protruding front knurled knobs (USB, Morse, Speed) -->
-                <g>
-                  <rect x="52" y="83" width="14" height="18" rx="2.5" fill="url(#thumb-knob)" stroke="#4b5563" stroke-width="0.9"/>
-                  <line x1="56" y1="86" x2="56" y2="99" stroke="#0d1117" stroke-width="1"/>
-                  <line x1="60" y1="86" x2="60" y2="99" stroke="#0d1117" stroke-width="1"/>
-                  <line x1="63" y1="86" x2="63" y2="99" stroke="#0d1117" stroke-width="1"/>
-                </g>
-                <g>
-                  <rect x="82" y="83" width="14" height="18" rx="2.5" fill="url(#thumb-knob)" stroke="#4b5563" stroke-width="0.9"/>
-                  <line x1="86" y1="86" x2="86" y2="99" stroke="#0d1117" stroke-width="1"/>
-                  <line x1="90" y1="86" x2="90" y2="99" stroke="#0d1117" stroke-width="1"/>
-                  <line x1="93" y1="86" x2="93" y2="99" stroke="#0d1117" stroke-width="1"/>
-                </g>
-                <g>
-                  <rect x="150" y="83" width="14" height="18" rx="2.5" fill="url(#thumb-knob)" stroke="#4b5563" stroke-width="0.9"/>
-                  <line x1="154" y1="86" x2="154" y2="99" stroke="#0d1117" stroke-width="1"/>
-                  <line x1="158" y1="86" x2="158" y2="99" stroke="#0d1117" stroke-width="1"/>
-                  <line x1="161" y1="86" x2="161" y2="99" stroke="#0d1117" stroke-width="1"/>
-                </g>
-                <!-- Anodized black aluminum body (top view) -->
-                <rect x="34" y="12" width="152" height="74" rx="7" fill="url(#thumb-pro-body)" stroke="#4c5a70" stroke-width="1.4"/>
-                <rect x="36" y="14" width="148" height="70" rx="5.5" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
+                <!-- Soft studio ground shadow -->
+                <ellipse cx="110" cy="101" rx="80" ry="7.5" fill="#000" fill-opacity="0.52"/>
+                <!-- Front-oblique top deck receding cleanly behind front faceplate (matches HaliKey Pro v3.0 photo) -->
+                <path d="M 38 47 L 51 14 Q 53 10 58 10 L 162 10 Q 167 10 169 14 L 182 47 Z" fill="url(#thumb-pro-top)" stroke="#4c5a70" stroke-width="1.3" stroke-linejoin="round"/>
                 <!-- Crisp white top silkscreen -->
-                <text x="110" y="29" fill="#f1f5f9" font-size="12.5" font-family="Raleway, sans-serif" font-weight="800" text-anchor="middle" letter-spacing="0.03em">HaliKey Pro v3.0</text>
-                <!-- Left brand url + Halibut fish icon -->
-                <text x="45" y="42" fill="#cbd5e1" font-size="5.6" font-family="JetBrains Mono, monospace">electronics.halibut.com</text>
-                <text x="53" y="56" fill="#cbd5e1" font-size="6.5" font-family="JetBrains Mono, monospace">o</text>
-                <text x="58" y="59" fill="#cbd5e1" font-size="5.5" font-family="JetBrains Mono, monospace">o</text>
-                <text x="47" y="69" fill="#cbd5e1" font-size="7" font-family="JetBrains Mono, monospace">&gt;&lt;&gt;</text>
-                <text x="58" y="65" fill="#cbd5e1" font-size="6.5" font-family="JetBrains Mono, monospace">&lt;&gt;&lt;</text>
-                <!-- Bottom edge labels matching knobs -->
-                <text x="59" y="80" fill="#94a3b8" font-size="5.4" font-family="JetBrains Mono, monospace" text-anchor="middle">USB</text>
-                <text x="89" y="80" fill="#94a3b8" font-size="5.4" font-family="JetBrains Mono, monospace" text-anchor="middle">Sidetone</text>
-                <text x="128" y="80" fill="#94a3b8" font-size="5.4" font-family="JetBrains Mono, monospace" text-anchor="middle">Paddles</text>
-                <text x="157" y="80" fill="#94a3b8" font-size="5.4" font-family="JetBrains Mono, monospace" text-anchor="middle">Speed</text>
-                <!-- Blue/white OLED screen -->
-                <rect x="103" y="36" width="68" height="18" rx="2" fill="#050d1c" stroke="#334155" stroke-width="1"/>
-                <text x="107" y="44" fill="#93d5ff" font-size="5.2" font-family="JetBrains Mono, monospace" font-weight="700">HaliKey Pro</text>
-                <text x="107" y="51" fill="#e0f4ff" font-size="5.4" font-family="JetBrains Mono, monospace" font-weight="700">Iambic B</text>
-                <text x="167" y="50" fill="#e0f4ff" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="800" text-anchor="end">20</text>
-                <!-- 4 glowing sky-blue top pushbuttons -->
-                <circle cx="111" cy="65" r="5.8" fill="#49b6ff" fill-opacity="0.22"/>
-                <circle cx="128" cy="65" r="5.8" fill="#49b6ff" fill-opacity="0.22"/>
-                <circle cx="145" cy="65" r="5.8" fill="#49b6ff" fill-opacity="0.22"/>
-                <circle cx="162" cy="65" r="5.8" fill="#49b6ff" fill-opacity="0.22"/>
-                <circle cx="111" cy="65" r="4.6" fill="url(#thumb-btn-blue)" stroke="#9be7ff" stroke-opacity="0.55" stroke-width="0.7"/>
-                <circle cx="128" cy="65" r="4.6" fill="url(#thumb-btn-blue)" stroke="#9be7ff" stroke-opacity="0.55" stroke-width="0.7"/>
-                <circle cx="145" cy="65" r="4.6" fill="url(#thumb-btn-blue)" stroke="#9be7ff" stroke-opacity="0.55" stroke-width="0.7"/>
-                <circle cx="162" cy="65" r="4.6" fill="url(#thumb-btn-blue)" stroke="#9be7ff" stroke-opacity="0.55" stroke-width="0.7"/>
+                <text x="110" y="23" fill="#f1f5f9" font-size="11.2" font-family="Raleway, sans-serif" font-weight="800" text-anchor="middle" letter-spacing="0.03em">HaliKey Pro v3.0</text>
+                <!-- Subtle OLED bezel recessed behind the 4 blue top buttons -->
+                <rect x="108" y="26" width="44" height="7" rx="1.4" fill="#061124" stroke="#475569" stroke-width="0.8"/>
+                <line x1="112" y1="29.5" x2="136" y2="29.5" stroke="#7dd3fc" stroke-opacity="0.65" stroke-width="1.2" stroke-linecap="round"/>
+                <line x1="143" y1="29.5" x2="149" y2="29.5" stroke="#e0f4ff" stroke-opacity="0.85" stroke-width="1.4" stroke-linecap="round"/>
+                <!-- 4 glowing sky-blue domed top buttons (foreshortened ellipses on top deck) -->
+                <ellipse cx="101" cy="39" rx="7.2" ry="4" fill="#49b6ff" fill-opacity="0.24"/>
+                <ellipse cx="118" cy="39" rx="7.2" ry="4" fill="#49b6ff" fill-opacity="0.24"/>
+                <ellipse cx="135" cy="39" rx="7.2" ry="4" fill="#49b6ff" fill-opacity="0.24"/>
+                <ellipse cx="152" cy="39" rx="7.2" ry="4" fill="#49b6ff" fill-opacity="0.24"/>
+                <ellipse cx="101" cy="38.5" rx="5.8" ry="3" fill="url(#thumb-btn-blue)" stroke="#bae6fd" stroke-opacity="0.6" stroke-width="0.6"/>
+                <ellipse cx="118" cy="38.5" rx="5.8" ry="3" fill="url(#thumb-btn-blue)" stroke="#bae6fd" stroke-opacity="0.6" stroke-width="0.6"/>
+                <ellipse cx="135" cy="38.5" rx="5.8" ry="3" fill="url(#thumb-btn-blue)" stroke="#bae6fd" stroke-opacity="0.6" stroke-width="0.6"/>
+                <ellipse cx="152" cy="38.5" rx="5.8" ry="3" fill="url(#thumb-btn-blue)" stroke="#bae6fd" stroke-opacity="0.6" stroke-width="0.6"/>
+                <!-- Subtle Halibut fish on left side of top deck -->
+                <text x="68" y="38" fill="#cbd5e1" fill-opacity="0.72" font-size="6.4" font-family="JetBrains Mono, monospace" text-anchor="middle">&gt;&lt;&gt;</text>
+
+                <!-- Front anodized black aluminum faceplate (2.9:1 low-profile desktop proportion) -->
+                <rect x="36" y="46" width="148" height="53" rx="6.5" fill="url(#thumb-pro-front)" stroke="#52627a" stroke-width="1.5"/>
+                <rect x="38.5" y="48.5" width="143" height="48" rx="4.5" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="0.9"/>
+                <!-- 4 corner bezel screws -->
+                <circle cx="43.5" cy="53.5" r="2.3" fill="#0b0f17" stroke="#64748b" stroke-width="0.8"/>
+                <circle cx="176.5" cy="53.5" r="2.3" fill="#0b0f17" stroke="#64748b" stroke-width="0.8"/>
+                <circle cx="43.5" cy="91.5" r="2.3" fill="#0b0f17" stroke="#64748b" stroke-width="0.8"/>
+                <circle cx="176.5" cy="91.5" r="2.3" fill="#0b0f17" stroke="#64748b" stroke-width="0.8"/>
+
+                <!-- Clean front-panel labels -->
+                <text x="59" y="60" fill="#e2e8f0" font-size="6.4" font-family="JetBrains Mono, monospace" font-weight="700" text-anchor="middle">USB</text>
+                <text x="89" y="60" fill="#e2e8f0" font-size="6.4" font-family="JetBrains Mono, monospace" font-weight="700" text-anchor="middle">Morse</text>
+                <text x="136" y="69" fill="#cbd5e1" font-size="5.8" font-family="JetBrains Mono, monospace" font-weight="700" text-anchor="middle">Paddles</text>
+                <text x="161" y="60" fill="#e2e8f0" font-size="6.4" font-family="JetBrains Mono, monospace" font-weight="700" text-anchor="middle">Speed</text>
+
+                <!-- 3 forward-facing rotary knobs (USB, Morse, Speed) -->
+                <g>
+                  <circle cx="59" cy="79" r="10.2" fill="#090c12"/>
+                  <circle cx="59" cy="77.5" r="9.2" fill="url(#thumb-knob-cap)" stroke="#64748b" stroke-width="1"/>
+                  <circle cx="59" cy="77.5" r="6.4" fill="none" stroke="#94a3b8" stroke-opacity="0.3" stroke-width="0.8"/>
+                  <line x1="59" y1="77.5" x2="63.5" y2="73" stroke="#e2e8f0" stroke-width="1.3" stroke-linecap="round"/>
+                </g>
+                <g>
+                  <circle cx="89" cy="79" r="10.2" fill="#090c12"/>
+                  <circle cx="89" cy="77.5" r="9.2" fill="url(#thumb-knob-cap)" stroke="#64748b" stroke-width="1"/>
+                  <circle cx="89" cy="77.5" r="6.4" fill="none" stroke="#94a3b8" stroke-opacity="0.3" stroke-width="0.8"/>
+                  <line x1="89" y1="77.5" x2="89" y2="71.2" stroke="#e2e8f0" stroke-width="1.3" stroke-linecap="round"/>
+                </g>
+                <g>
+                  <circle cx="161" cy="79" r="10.2" fill="#090c12"/>
+                  <circle cx="161" cy="77.5" r="9.2" fill="url(#thumb-knob-cap)" stroke="#64748b" stroke-width="1"/>
+                  <circle cx="161" cy="77.5" r="6.4" fill="none" stroke="#94a3b8" stroke-opacity="0.3" stroke-width="0.8"/>
+                  <line x1="161" y1="77.5" x2="156.5" y2="73" stroke="#e2e8f0" stroke-width="1.3" stroke-linecap="round"/>
+                </g>
+
+                <!-- Msgs 1-4 + Tx LED pinholes & 3.5mm Paddles jack -->
+                <text x="115" y="79" fill="#94a3b8" font-size="4.8" font-family="JetBrains Mono, monospace" text-anchor="middle">Msgs Tx</text>
+                <circle cx="106.5" cy="84" r="1.2" fill="#475569"/>
+                <circle cx="110.5" cy="84" r="1.2" fill="#475569"/>
+                <circle cx="114.5" cy="84" r="1.2" fill="#475569"/>
+                <circle cx="118.5" cy="84" r="1.2" fill="#475569"/>
+                <circle cx="123.5" cy="84" r="1.5" fill="#4ade80"/>
+                <circle cx="136" cy="80.5" r="5.6" fill="#263042" stroke="#64748b" stroke-width="1.1"/>
+                <circle cx="136" cy="80.5" r="3.3" fill="#04070d"/>
               </svg>
             </div>
             <div class="launch-model-title">HaliKey Pro</div>
