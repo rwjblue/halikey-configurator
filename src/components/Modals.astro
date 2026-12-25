@@ -79,7 +79,7 @@
   <div class="row spread">
     <div>
       <h2 id="flasher-title">HaliKey Firmware Updater</h2>
-      <p class="small muted" id="flasher-subtitle">One unified <code>.uf2</code> works on HaliKey MIDI, MIDI+, and Pro (Chrome/Edge desktop).</p>
+      <p class="small muted" id="flasher-subtitle">One unified <code>.uf2</code> works on HaliKey MIDI, MIDI+, and Pro.</p>
     </div>
     <a class="btn btn-ghost btn-sm" href="https://halibut-electronics.github.io/HaliKey-Releases/flasher/" target="_blank" rel="noopener">Standalone Updater ↗</a>
   </div>
@@ -100,9 +100,10 @@
 
     <div class="flasher-step" id="flasher-step-2">
       <div class="flasher-step-head">
-        <strong id="flasher-step-2-title">2. Pick the Bootloader USB Drive</strong>
-        <span class="badge" id="flasher-drive-badge">Not picked</span>
+        <strong id="flasher-step-2-title">2. Pick Bootloader Drive &amp; Flash Firmware (<code>.uf2</code>)</strong>
+        <span class="badge" id="flasher-uf2-badge">Loading…</span>
       </div>
+
       <div id="flasher-fs-unsupported" hidden>
         <div class="alert alert-warning" style="margin-bottom: 0.65rem;">
           <strong>Direct drive picker unavailable in this browser</strong>
@@ -117,34 +118,28 @@
             href="https://halibut-electronics.github.io/HaliKey-Releases/flasher/firmware-current.uf2"
             download="firmware-current.uf2"
           >Download firmware-current.uf2</a>
-          <span class="badge" id="flasher-manual-uf2-badge">Checking…</span>
         </div>
         <p class="small muted" style="margin: 0;">
           Tip: <strong>Right-click → Save Link As…</strong> to save straight onto the <code>RPI-RP2</code> / <code>RP2350</code> drive in the Save dialog, or drag the downloaded <code>.uf2</code> onto the drive in Finder / File Explorer — your HaliKey will flash and reboot automatically.
         </p>
       </div>
-      <p class="small muted" id="flasher-drive-hint">Select the root of the <code>RPI-RP2</code> (MIDI) or <code>RP2350</code> (Pro) drive that appeared. We verify <code>INFO_UF2.TXT</code> before writing.</p>
-      <div class="row" id="flasher-drive-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-flasher-pick-drive">Pick RPI-RP2 / RP2350 Drive…</button>
-      </div>
-    </div>
 
-    <div class="flasher-step" id="flasher-step-3">
-      <div class="flasher-step-head">
-        <strong>3. Write Unified Firmware (<code>.uf2</code>)</strong>
-        <span class="badge" id="flasher-uf2-badge">Loading…</span>
-      </div>
-      <div class="row">
-        <button type="button" class="btn btn-primary btn-sm" id="btn-flasher-write" disabled>Write Firmware to HaliKey</button>
-        <a
-          class="btn btn-secondary btn-sm"
-          id="btn-flasher-download"
-          href="https://halibut-electronics.github.io/HaliKey-Releases/flasher/firmware-current.uf2"
-          download="firmware-current.uf2"
-        >Download .uf2</a>
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-flasher-refetch">Re-fetch latest</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-flasher-local-uf2">Use local .uf2…</button>
-        <input type="file" id="file-flasher-uf2" accept=".uf2" hidden />
+      <div id="flasher-fs-supported">
+        <p class="small muted" id="flasher-drive-hint">
+          Select the root of the <code>RPI-RP2</code> (MIDI/MIDI+) or <code>RP2350</code> (Pro) drive that appeared. We verify <code>INFO_UF2.TXT</code> and chip family, then write the verified <code>.uf2</code> immediately.
+        </p>
+        <div class="row" id="flasher-drive-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-flasher-pick-and-flash" disabled>Loading firmware…</button>
+          <a
+            class="btn btn-secondary btn-sm"
+            id="btn-flasher-download"
+            href="https://halibut-electronics.github.io/HaliKey-Releases/flasher/firmware-current.uf2"
+            download="firmware-current.uf2"
+          >Download .uf2</a>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-flasher-refetch">Re-fetch latest</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-flasher-local-uf2">Use local .uf2…</button>
+          <input type="file" id="file-flasher-uf2" accept=".uf2" hidden />
+        </div>
       </div>
     </div>
   </div>
